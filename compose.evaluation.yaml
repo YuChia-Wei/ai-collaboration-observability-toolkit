@@ -1,7 +1,7 @@
 services:
   otel-collector:
     volumes:
-    - ./config/otel-collector/evaluation.yaml:/etc/otelcol/config.yaml:ro
+    - ${OTEL_EVALUATION_CONFIG:-./config/otel-collector/evaluation.yaml}:/etc/otelcol/config.yaml:ro
     depends_on:
       loki:
         condition: service_started
@@ -33,6 +33,7 @@ services:
     restart: unless-stopped
     environment:
       PHOENIX_SQL_DATABASE_URL: postgresql://${PHOENIX_POSTGRES_USER:-phoenix}:${PHOENIX_POSTGRES_PASSWORD:-change-me-local-only}@postgres:5432/${PHOENIX_POSTGRES_DB:-phoenix}
+      PHOENIX_ENABLE_AUTH: 'false'
       PHOENIX_TELEMETRY_ENABLED: 'false'
       PHOENIX_ALLOW_EXTERNAL_RESOURCES: 'false'
       PHOENIX_DISABLE_AGENT_ASSISTANT: 'true'
