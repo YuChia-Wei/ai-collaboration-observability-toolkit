@@ -27,8 +27,6 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Iterable
 
-import yaml
-
 ROOT = Path(__file__).resolve().parents[1]
 SENTINEL = "AI_OBSERVABILITY_SECRET_SENTINEL_7F3B9D"
 ANTIGRAVITY_SENTINEL = "ANTIGRAVITY_PRIVATE_SENTINEL_93F2"
@@ -115,13 +113,9 @@ REQUIRED_DOCS = {
 }
 
 
-class UniqueKeyLoader(yaml.SafeLoader):
-    """Safe YAML loader that rejects duplicate mapping keys."""
+def _construct_unique_mapping(loader: Any, node: Any, deep: bool = False) -> dict[Any, Any]:
+    import yaml
 
-
-def _construct_unique_mapping(
-    loader: UniqueKeyLoader, node: yaml.MappingNode, deep: bool = False
-) -> dict[Any, Any]:
     mapping: dict[Any, Any] = {}
     for key_node, value_node in node.value:
         key = loader.construct_object(key_node, deep=deep)
@@ -136,13 +130,17 @@ def _construct_unique_mapping(
     return mapping
 
 
-UniqueKeyLoader.add_constructor(
-    yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG,
-    _construct_unique_mapping,
-)
-
-
 def yaml_load(path: Path) -> Any:
+    # Offline usage analysis does not read YAML or need a project environment.
+    try:
+        import yaml
+    except ModuleNotFoundError:
+        raise RuntimeError("YAML operations require PyYAML from requirements.txt") from None
+
+    class UniqueKeyLoader(yaml.SafeLoader):
+        """Safe YAML loader that rejects duplicate mapping keys."""
+
+    UniqueKeyLoader.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, _construct_unique_mapping)
     return yaml.load(path.read_text(encoding="utf-8"), Loader=UniqueKeyLoader)
 
 
@@ -2897,15 +2895,30 @@ def validate(mode: str, *, static_only: bool) -> None:
 
 def insights_command(args: argparse.Namespace, key: bytes, card: dict, output: Path | None) -> None:
     from scripts import session_insights as insights
-    from scripts import session_insights_io, session_insights_report, session_usage, session_usage_exchange
+    from scripts import session_insights_io, session_insights_report, session_usage
 
-    if output is not None and (output == args.report.resolve() or output.suffix.lower() != ".md"):
+    if output is not None and (output.suffix.lower() != ".md"
+                               or (args.report and output == args.report.resolve())
+                               or (args.threads_db and output == args.threads_db.resolve())
+                               or any(output.is_relative_to(root.resolve()) for root in args.source_root)):
         raise session_usage.ReportError("protected_output_path")
     if args.collector_port is not None and not args.publish_local:
         raise session_usage.ReportError("requires_publish_local")
-    report = session_usage_exchange.merge_reports([args.report], key, rate_card=card, local_only=True)
+    if args.report:
+        if args.include_account_usage or args.threads_db:
+            raise session_usage.ReportError("rollout_options_require_source_root")
+        from scripts import session_usage_exchange
+        report = session_usage_exchange.merge_reports([args.report], key, rate_card=card, local_only=True)
+    else:
+        report = session_usage.collect_report(
+            args.source_root[0], key, additional_roots=args.source_root[1:], rate_card=card,
+            include_account_usage=args.include_account_usage, threads_db=args.threads_db,
+        )
+        session_usage.verify_collected_report(report, key)
     data = insights.analyze(report, insights.local_time(args.start), insights.local_time(args.end),
                             insights.local_time(args.split_at) if args.split_at else None)
+    data["in_memory"] = bool(args.source_root)
+    del report
     if args.prometheus_port is not None:
         for period in data["periods"]:
             period["prometheus"] = session_insights_io.reconcile(period, args.prometheus_port)
@@ -2929,11 +2942,17 @@ def session_command(args: argparse.Namespace) -> None:
             usage.create_key(args.output)
             print("KEY: created")
             return
-        key = usage.read_key(args.key_file)
+        if args.command == "session-insights" and not args.key_file:
+            if args.report:
+                raise usage.ReportError("signed_report_requires_key_file")
+            key = secrets.token_bytes(32)
+        else:
+            key = usage.read_key(args.key_file)
         card_path = args.rate_card or usage.DEFAULT_RATE_CARD
         card = usage.load_rate_card(card_path)
         output = args.output.resolve() if args.output is not None else None
-        if output in (args.key_file.resolve(), card_path.resolve()):
+        if output is not None and (output == card_path.resolve()
+                                   or (args.key_file and output == args.key_file.resolve())):
             raise usage.ReportError("protected_output_path")
         if args.command == "session-insights":
             return insights_command(args, key, card, output)
@@ -3045,9 +3064,15 @@ def main() -> int:
                                 help="Per official request deadline in seconds (1-60; default 20).")
     merge_parser = sub.add_parser("session-usage-merge", help="Merge signed company JSON reports.")
     merge_parser.add_argument("--reports-root", type=Path, required=True)
-    insights = sub.add_parser("session-insights", help="Compare one signed all-session export in Taipei time.")
-    insights.add_argument("--report", required=True, type=Path)
-    insights.add_argument("--key-file", required=True, type=Path)
+    insights = sub.add_parser("session-insights", help="Compare an authenticated report or explicit rollouts in Taipei time.")
+    source = insights.add_mutually_exclusive_group(required=True)
+    source.add_argument("--report", type=Path, help="One signed all-session export. Requires --key-file.")
+    source.add_argument("--source-root", type=Path, action="append", default=[],
+                        help="Analyze selected rollouts in memory. Repeat for archives.")
+    insights.add_argument("--key-file", type=Path, help="Raw rollouts use a temporary in-memory key if omitted.")
+    insights.add_argument("--include-account-usage", action="store_true",
+                          help="Include offline quota observations from selected rollouts.")
+    insights.add_argument("--threads-db", type=Path, help="Optional offline threads snapshot for rollout roots.")
     insights.add_argument("--rate-card", type=Path)
     insights.add_argument("--start", required=True, help="Inclusive ISO date/time, default UTC+8.")
     insights.add_argument("--end", required=True, help="Exclusive ISO date/time, default UTC+8.")
@@ -3103,6 +3128,11 @@ def main() -> int:
         elif args.command == "phoenix-annotations":
             phoenix_annotations(args.project, apply=args.apply)
         return 0
+    except ModuleNotFoundError as exc:
+        if exc.name not in ("yaml", "jsonschema"):
+            raise
+        print("ERROR: This operation requires the pinned packages in requirements.txt.", file=sys.stderr)
+        return 1
     except (
         RuntimeError,
         OSError,

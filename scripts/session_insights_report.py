@@ -103,6 +103,8 @@ def _conversations(lines, data, headings, focus):
 def render(data, *, conversation_kind=None):
     periods = data["periods"]
     total = data["totals"]
+    source = ("本機指定目錄的全執行緒資料，於記憶體內簽署及核對" if data.get("in_memory")
+              else "單份已驗簽的本機全執行緒匯出")
 
     def names(p):
         return NAMES.get(p["name"], p["name"])
@@ -111,7 +113,7 @@ def render(data, *, conversation_kind=None):
              f"台北時間（UTC+8）{_time(periods[0]['start'])} 至 {_time(periods[-1]['end'])}，含起點、不含終點。",
              f"共 {_fmt(total['responses'])} 筆去重回應，"
              f"{_fmt(total['total_tokens']) if total['responses'] else '無可用'} tokens，平均 {_fmt(total['average'])} tokens／筆。",
-             f"全檔中繼資料覆蓋{'完整' if data['complete'] else '不完整'}。來源為單份已驗簽的本機全執行緒匯出，費率卡 {data['card']}。",
+             f"全檔中繼資料覆蓋{'完整' if data['complete'] else '不完整'}。來源為{source}，費率卡 {data['card']}。",
              "", "## 結論", ""]
     for p in periods:
         w = p["weekly"]

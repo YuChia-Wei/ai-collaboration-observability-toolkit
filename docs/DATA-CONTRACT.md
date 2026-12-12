@@ -120,6 +120,19 @@ response contents or spawn metadata still reject the import. Group cache
 percent is 100 × sum(cached input) / sum(input), undefined at zero input.
 No new telemetry labels or series are defined.
 
+For one-off local analysis, `session-insights --source-root` calls the same
+collector directly. It verifies a fresh all-session collection in memory,
+then produces aggregate Markdown. The optional one-run key and individual
+responses are never exported by this command. Previously generated files
+still require `--report`, the original key and full exchange validation.
+
+The private history reader exposes the same `facts` columns from two
+read-only CSV files. `history.csv` contains observations and derived rows.
+`scan.csv` contains one scan row with the published scan time, retention
+boundary and diagnostic counts. The scan timestamp is independent of the
+latest observation. Write the data first and publish the scan last. Files
+are replaced individually, so consumers can briefly see different generations.
+
 Local response usage comes only from native top-level `token_usage_record.payload.usage`;
 cumulative token counts are ignored and unsupported formats remain partial/null.
 Native thread checkpoints are reconciliation-only; missing/mismatched totals

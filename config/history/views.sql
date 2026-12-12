@@ -3,13 +3,20 @@ CREATE EXTENSION file_fdw;
 CREATE SERVER local_file FOREIGN DATA WRAPPER file_fdw;
 CREATE FOREIGN TABLE history_file (item jsonb) SERVER local_file
   OPTIONS (filename '/history/history.csv', format 'csv');
+-- Refresh scan time without rewriting every retained observation.
+CREATE FOREIGN TABLE scan_file (item jsonb) SERVER local_file
+  OPTIONS (filename '/history/scan.csv', format 'csv');
 CREATE ROLE viewer LOGIN;
 REVOKE ALL ON DATABASE history FROM PUBLIC;
 GRANT CONNECT ON DATABASE history TO viewer;
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 ALTER ROLE viewer SET default_transaction_read_only = on;
 ALTER ROLE viewer SET statement_timeout = '30s';
-CREATE VIEW facts AS SELECT r.* FROM history_file
+CREATE VIEW facts AS SELECT r.* FROM (
+  SELECT item FROM history_file
+  UNION ALL
+  SELECT item FROM scan_file
+) AS projection
 CROSS JOIN LATERAL jsonb_to_record(item) AS r(
   observed timestamptz, imported timestamptz, prior timestamptz, until timestamptz,
   kind text, source text, provider text, tool text, interface text, vendor text, configured text,

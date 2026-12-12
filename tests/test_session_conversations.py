@@ -254,7 +254,7 @@ class ConversationTests(unittest.TestCase):
         with patch.object(usage, "collect_report", side_effect=rotate):
             history.update(db, args, KEY, NOW)
         self.assertEqual(len(history.project(db)), 1)
-        self.assertIn("unstable", (args.store / "read/history.csv").read_text())
+        self.assertIn("unstable", (args.store / "read/scan.csv").read_text())
         with patch.object(usage, "collect_report", side_effect=AssertionError("unchanged replay")):
             self.assertFalse(history.update(db, args, KEY, NOW, skip_idle=True))
 

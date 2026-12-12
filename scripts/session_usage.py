@@ -195,6 +195,14 @@ def _sign(report: dict[str, Any], key: bytes) -> dict[str, Any]:
     return report
 
 
+def verify_collected_report(report: dict, key: bytes) -> None:
+    """Only for a fresh in-process collection. External JSON always goes through the exchange validator."""
+    if report["scope"] != {"selection": "all_sessions", "includes_subagents": True}:
+        raise ReportError("requires_single_all_sessions_export")
+    if not hmac.compare_digest(_sign(report, key)["signature"], report["signature"]):
+        raise ReportError("invalid_report_signature")
+
+
 def _identity(value: Any) -> str | None:
     return value if isinstance(value, str) and 0 < len(value) <= 512 else None
 

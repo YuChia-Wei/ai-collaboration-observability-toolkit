@@ -394,6 +394,51 @@ class SessionUsageTests(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
         self.assertEqual((self.work / "review.md").read_text(encoding="utf-8"), md)
 
+    def test_in_memory_insights_needs_no_site_packages_or_intermediate_files(self) -> None:
+        archive = self.work / "archive"
+        archive.mkdir()
+        src = ROOT / "fixtures/session-resets/reset.jsonl"
+        shutil.copyfile(src, self.source / "live.jsonl")
+        shutil.copyfile(src, archive / "rotated.jsonl")
+        before = {p.relative_to(self.work): p.read_bytes() for p in self.work.rglob("*") if p.is_file()}
+        period = ["--start", "2026-10-09", "--end", "2026-10-11"]
+        cmd = [sys.executable, "-B", "-I", "-S", str(ROOT / "scripts/toolkit.py"), "session-insights",
+               "--source-root", str(self.source), "--source-root", str(archive), *period]
+        result = subprocess.run([*cmd, "--include-account-usage"], cwd=self.work, capture_output=True,
+                                encoding="utf-8", check=True)
+        self.assertIn("4,000 tokens", result.stdout)
+        self.assertIn("觀測消耗 48 pp", result.stdout)
+        self.assertIn("記憶體", result.stdout)
+        self.assertNotIn("synthetic-", result.stdout)
+        self.assertNotIn("response_key", result.stdout)
+        self.assertNotIn(str(self.work), result.stdout + result.stderr)
+        no_quota = subprocess.run(cmd, cwd=self.work, capture_output=True, encoding="utf-8", check=True)
+        self.assertNotIn("觀測消耗 48 pp", no_quota.stdout)
+        self.assertEqual(before, {p.relative_to(self.work): p.read_bytes() for p in self.work.rglob("*") if p.is_file()})
+        signed = session_usage.collect_report(self.source, KEY, additional_roots=[archive], include_account_usage=True)
+        path = self.export(signed, "review.json")
+        other = self.run_cli("session-insights", "--report", str(path), "--key-file", str(self.cli_key()), *period)
+        self.assertEqual(other.returncode, 0, other.stderr)
+        def measurements(text):
+            return [line for line in text.splitlines() if not line.startswith("全檔中繼資料覆蓋")]
+        self.assertEqual(measurements(result.stdout), measurements(other.stdout))
+
+    def test_insights_does_not_mix_unverified_files_and_direct_inputs(self) -> None:
+        report = self.collect(self.fixture())
+        path = self.export(report, "all.json")
+        key = self.cli_key()
+        args = ["session-insights", "--start", "2026-10-01", "--end", "2026-10-02"]
+        for options in (["--report", str(path)],
+                        ["--report", str(path), "--key-file", str(key), "--include-account-usage"],
+                        ["--report", str(path), "--source-root", str(self.source)],
+                        ["--source-root", str(self.source), "--output", str(self.source / "private.md")]):
+            failed = self.run_cli(*args, *options)
+            self.assertNotEqual(failed.returncode, 0)
+            self.assertNotIn("Traceback", failed.stderr)
+        self.assertFalse((self.source / "private.md").exists())
+        with self.assertRaisesRegex(session_usage.ReportError, "invalid_report_signature"):
+            session_usage.verify_collected_report(dict(report, signature="0"*64), KEY)
+
     def test_native_usage_ancestry_includes_transitive_subagents_without_parent_metadata(self) -> None:
         self.write_source(self.fixture(), "primary.jsonl")
         self.write_source(self.fixture("subagent"), "child.jsonl")

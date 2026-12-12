@@ -52,6 +52,12 @@ smoke orchestration, and evidence reports:
     python scripts/toolkit.py validate --mode all
     python scripts/toolkit.py smoke --mode evaluation --persistence-check
 
+For a one-off offline comparison, use an existing Python 3.11+ runtime.
+This example needs only the standard library, reads synthetic rollouts and
+prints Markdown without creating an export, key file or history store.
+
+    uv run --offline --no-python-downloads --no-project --quiet python -B scripts/toolkit.py session-insights --source-root fixtures/session-resets --include-account-usage --start 2026-10-09 --end 2026-10-11
+
 Normal operation publishes only the Collector (its existing OTLP gRPC 4317,
 OTLP HTTP 4318, and health 13133 ports), Grafana 3000, and Phoenix 6006 in
 Evaluation mode. All published ports are loopback-bound. Prometheus, Loki,

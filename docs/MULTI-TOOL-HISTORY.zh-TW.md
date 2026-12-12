@@ -4,7 +4,7 @@
 
 ## 先選查詢方式
 
-- 既有 [session-insights](CODEX-INSIGHTS.zh-TW.md) 可直接產生離線比較和事件明細。輕量的 `compose.insights.yaml` 顯示最新一批 Prometheus gauges，仍有 24 小時與 8 筆預覽限制。
+- 若只需偶爾查詢或磁碟空間有限，使用 [session-insights --source-root](CODEX-INSIGHTS.zh-TW.md) 在記憶體內產生比較和事件明細。可省略本頁所有匯入、Docker 與輪詢步驟。輕量的 `compose.insights.yaml` 顯示最新一批 Prometheus gauges，仍有 24 小時與 8 筆預覽限制。
 - 要切換歷史區間，使用 `local-history` 與 `compose.history.yaml`，兩個 overlay 擇一。後者沿用全部七個主要入口和兩個 Codex UID，在私有目錄產生儀表板，保留總覽既有 Prometheus 面板。歷史查詢不讀最新批次指標。
 - 主機遙測只進既有 Collector。歷史功能從核准的檔案離線建立 SQLite，再以原子替換產生白名單欄位的 CSV 投影。Grafana 內建 PostgreSQL 資料源透過 `file_fdw` 唯讀查詢。額外的 PostgreSQL 僅加入有 Grafana 的隔離 internal network，無 host port，資料庫結構在 tmpfs 重建。沒有額外 OTLP、外掛、排程或代收憑證。
 
@@ -52,7 +52,10 @@ python3 scripts/toolkit.py local-history --mode core --store $env:HISTORY_STORE 
 - 匯入器檢查讀取前後的檔案版本。單次匯入遇移動中的輸入會中止交易。前景輪詢會略過讀取時變動或消失的 rollout，保留其他穩定檔案，下輪再試。損壞的 feed、相同鍵但數值衝突或無效簽章仍會中止交易，保留前次可用投影。watch 模式僅寫入固定錯誤代碼。rollout 沿用原解析器，壞行計入診斷，下次檔案變更會重讀。發現衝突先比對核准來源，必要時用新的專用目錄重建。
 - 針對首次到達和遲到觀測分別保存來源時間與匯入時間，按觀測重排重算，不覆寫首度匯入時間。歷史來源已刪除、從未收集、超出保留窗口或缺少基準都不能補成零。資料品質頁列出掃描與來源時間，失敗後須核對終端代碼及掃描是否過期。
 - 新目錄初始保留 400 天，`--retain-days` 可設 1 至 3650，省略即沿用目錄政策。每次成功匯入按 UTC 觀測時間清理過期明細，縮短期限會移除舊觀測。日彙總由保留的明細查詢，未作跨期限封存。這不會修改 Prometheus、Loki、Tempo 的保留設定。資料卷和衍生的 CSV 不能代替備份，另行保護私有資料庫、原始來源與金鑰。
-- 增量範圍為輸入掃描及去重。變動時重建最小投影，SQL 依範圍掃描檔案。短間隔輪詢且無變動時約每分鐘更新一次投影，另選 Prometheus 對帳時每輪都查詢。這是工作站規模設計，容量與查詢延遲須按實際負載驗收。
+- `read/history.csv` 保存查詢明細，`read/scan.csv` 只保存最近一次公布的掃描狀態。短間隔輪詢且資料不變時，約每分鐘只更新一次小型狀態檔，不重讀或重寫整份明細。輪詢仍會檢查檔案屬性及清理過期列。遇到異動中的來源會提前更新狀態。另選 Prometheus 對帳時每輪仍會查詢。
+- 有變動時會重建投影，重播後位元組完全相同的明細與摘要會略過替換。內容改變時仍需完整寫入並原子換檔，須預留暫存副本空間。SQLite 的查詢暫存使用記憶體，私有庫和交易日誌仍需磁碟。此模式無法保證固定容量上限。
+
+舊版歷史庫升級時，請在核准維護時段先以原金鑰和原保留設定執行一次新版 `local-history`，確認 read 目錄內有兩份 CSV，再讓 history 服務載入新版 `views.sql`。兩者搭配使用，舊版查詢檢視表無法顯示分離後的掃描狀態。沒有啟用歷史模式的主機無須遷移。
 
 ### 短命側聊與衍生用量
 

@@ -136,8 +136,17 @@ workflow does not loosen the Collector allowlist or enable a source archive.
 
 ### Local subscription views
 
-`session-insights` reads one authenticated all-session export. It rejects
-company merges and filtered inputs. Select one account and a private stack.
+`session-insights --source-root` processes only the selected local rollout
+roots in memory. Unless a key file is supplied, the process generates a
+one-use key to sign and check its own collection. This verifies internal
+consistency only. The tool does not save this key, a response-level export
+or a ledger. The default output goes to stdout, which may be captured by a
+terminal or parent process. Only `--output` requests a Markdown file.
+
+`session-insights --report` requires one authenticated all-session export
+and its key file. It rejects company merges and filtered inputs. The source
+options cannot be used to bypass verification of supplied JSON.
+Select one account and a private stack.
 Same-plan account switches cannot be identified without identity data.
 The local Markdown contains aggregate volumes, dates, model configuration and
 balance changes. Review it before sharing. Keep keys, signed reports and

@@ -12,6 +12,25 @@ Containers do not require a host Python environment.
 
 ## Offline session reports
 
+For an on-demand report without a ledger, run the following from the checkout
+with an existing Python 3.11+ interpreter. This path needs only the standard
+library and no service. The example uses synthetic records.
+
+    uv run --offline --no-python-downloads --no-project --quiet python -B scripts/toolkit.py session-insights --source-root fixtures/session-resets --include-account-usage --start 2026-10-09 --end 2026-10-11
+
+An existing `python3 -B` works as well. The command signs the collection
+in memory, verifies it and prints Markdown. The date filter applies after
+collection, so restrict the input directories to control reads and memory.
+Nothing is retained for future queries unless you choose to save an output.
+
+An installed uv interpreter and uv's package cache are separate. To validate
+or read signed JSON with dependencies available offline, use
+`uv run --offline --no-python-downloads --with-requirements requirements.txt python -B scripts/toolkit.py validate --mode all`.
+This can materialize an environment in uv's cache. For constrained machines,
+use an already provisioned environment or an explicitly selected RAM disk for
+the test checkout, temporary files and dependencies. An empty cache cannot
+resolve packages offline. Keep durable data separate from volatile test files.
+
 The `session-key`, `session-usage`, and `session-usage-merge` commands use host
 Python and run without Docker or network access. They read explicitly selected
 local files and write sanitized usage artifacts; they do not modify a running

@@ -175,6 +175,12 @@ once per grouping, even when repeated in archive and live roots. Use
 per-model breakdowns or [local history](MULTI-TOOL-HISTORY.zh-TW.md)
 for explicit foreground polling and retained, key-free Grafana queries.
 
+For aggregate-only queries without a persistent key or response-level export,
+use `session-insights --source-root` with the same explicitly selected roots
+and optional offline snapshot. Multiple roots are deduplicated within the run.
+This path does not retain data when a rollout disappears. Only the signed
+export workflow supports later independent verification of saved inputs.
+
 ## Reading a report
 
 The exact allowed fields are defined in

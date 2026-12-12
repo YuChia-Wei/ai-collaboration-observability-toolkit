@@ -68,7 +68,10 @@ Corporate 模式：
 Python 不是啟動 containers 的必要條件；它是選用的 policy validator、
 smoke orchestrator 與報告工具：
 
-    python -m pip install -r requirements.txt
+    uv run --offline --no-python-downloads --with-requirements requirements.txt python -B scripts/toolkit.py validate --mode all
+
+這個驗證命令使用已快取的套件，uv 可能在快取目錄建立執行環境。若已有包含專案相依套件的 Python 環境，可直接執行下列命令。只需要比較用量時，可略過安裝與服務啟動，使用下方的記憶體內查詢。
+
     python scripts/toolkit.py validate --mode all
     python scripts/toolkit.py smoke --mode evaluation --persistence-check
 
@@ -142,7 +145,11 @@ Prometheus／Loki index labels。操作與隱私界線見
 
 ### Codex 訂閱額度與模型用量效率
 
-`session-insights` 可用一份已驗簽的全執行緒 JSON，在本機產生台北時間的
+`session-insights` 可從指定目錄直接讀取用量，或使用一份已驗簽的全執行緒 JSON。下例使用合成資料與已安裝的 Python 3.11+，預設只輸出 Markdown，不建立金鑰檔、逐筆報表或歷史庫。
+
+    uv run --offline --no-python-downloads --no-project --quiet python -B scripts/toolkit.py session-insights --source-root fixtures/session-resets --include-account-usage --start 2026-10-09 --end 2026-10-11
+
+報表在本機產生台北時間的
 每日與模型切換前後比較。支援訂閱額度重置的觀測區間、分段消耗及資料缺口，
 另可選用 Prometheus v3 同期對帳。提供兩份
 Core／Evaluation 選用儀表板「Codex 訂閱額度與 Credits 監控」及「模型用量效率」。

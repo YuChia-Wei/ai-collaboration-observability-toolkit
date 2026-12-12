@@ -1,4 +1,5 @@
 import argparse
+import csv
 import datetime as dt
 import io
 import json
@@ -178,6 +179,56 @@ class LocalHistoryTests(unittest.TestCase):
                 self.run_pass()
         self.assertFalse(history.project(self.db))
         self.assertTrue(self.run_pass())
+
+    def test_idle_heartbeat_only_replaces_the_small_scan_and_replay_keeps_history(self):
+        self.args.source_root = [RESET]
+        self.args.watch_seconds = 2
+        rows = self.run_pass()
+        events = self.args.store / "read/history.csv"
+        scan = self.args.store / "read/scan.csv"
+        original = events.read_bytes()
+        first = scan.read_bytes()
+        self.assertNotIn(b'"scan"', original)
+        with (patch.object(history, "project", side_effect=AssertionError("idle projection")),
+              patch.object(usage, "write_text", wraps=usage.write_text) as writes):
+            history.update(self.db, self.args, KEY, NOW + dt.timedelta(seconds=2), skip_idle=True)
+            writes.assert_not_called()
+            history.update(self.db, self.args, KEY, NOW + dt.timedelta(seconds=60),
+                           skip_idle=True, heartbeat=True)
+            self.assertEqual([call.args[1] for call in writes.call_args_list], [scan])
+        self.assertNotEqual(first, scan.read_bytes())
+        with scan.open(encoding="utf-8") as f:
+            status, = [json.loads(line[0]) for line in csv.reader(f)]
+        self.assertEqual(status["kind"], "scan")
+        self.assertEqual(status["imported"], "2026-12-12T00:01:00.000000Z")
+        self.assertLess(scan.stat().st_size, events.stat().st_size)
+        archive = self.folder / "archive"
+        archive.mkdir()
+        (archive / "copy.jsonl").write_bytes((RESET / "reset.jsonl").read_bytes())
+        self.args.source_root.append(archive)
+        with patch.object(usage, "write_text", wraps=usage.write_text) as writes:
+            self.assertEqual(rows, self.run_pass(NOW + dt.timedelta(minutes=2)))
+            self.assertEqual([call.args[1] for call in writes.call_args_list], [scan])
+        self.assertEqual(original, events.read_bytes())
+        events.unlink()
+        history.update(self.db, self.args, KEY, NOW + dt.timedelta(minutes=3), skip_idle=True)
+        self.assertEqual(original, events.read_bytes())
+        self.args.retain_days = 1
+        history.update(self.db, self.args, KEY, NOW + dt.timedelta(minutes=4), skip_idle=True)
+        self.assertEqual(events.read_bytes(), b"")
+        self.assertTrue(scan.is_file())
+
+    def test_failed_projection_does_not_advance_scan(self):
+        self.run_pass()
+        scan = self.args.store / "read/scan.csv"
+        before = scan.read_bytes()
+        self.args.source_root = [RESET]
+        with (patch.object(history, "_write_if_changed", side_effect=OSError()),
+              self.assertRaises(OSError)):
+            self.run_pass(NOW + dt.timedelta(hours=1))
+        self.assertEqual(before, scan.read_bytes())
+        self.assertFalse(history.project(self.db))
+        self.assertTrue(self.run_pass(NOW + dt.timedelta(hours=2)))
 
     def test_retention_and_overlap(self):
         path = self.folder / "buckets"

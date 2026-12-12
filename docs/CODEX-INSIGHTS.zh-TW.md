@@ -3,7 +3,21 @@
 如需在 Grafana 查完整歷史、跨工具或獨立選取 A/B 區間，請依
 [多工具歷史查詢](MULTI-TOOL-HISTORY.zh-TW.md)使用同一組 UID 的歷史模式。
 
-適用於單一帳戶、私人工作站。從本機 rollout 產生有簽章的逐筆資料，再用同一份檔案製作比較報表。讀取器不會替你切換帳戶，也無法分辨同方案的不同帳戶。不同帳戶應分開資料來源與監控堆疊。
+適用於單一帳戶、私人工作站。讀取器不會替你切換帳戶，也無法分辨同方案的不同帳戶。不同帳戶應分開資料來源與監控堆疊。
+
+## 按需查詢，不建立歷史庫
+
+磁碟空間有限時，可從明確選取的 rollout 目錄直接製作報表。這個用法只需要 Python 3.11+ 標準函式庫。以下以 uv 使用已安裝的 Python，關閉下載與 Python 位元碼寫入，使用合成資料，不需 Docker、專案虛擬環境或常駐程序。
+
+~~~powershell
+uv run --offline --no-python-downloads --no-project --quiet python -B scripts/toolkit.py session-insights --source-root fixtures/session-conversations --start 2026-11-01 --end 2026-11-02 --conversation-kind attached
+uv run --offline --no-python-downloads --no-project --quiet python -B scripts/toolkit.py session-insights --source-root fixtures/session-resets --include-account-usage --start 2026-10-09 --end 2026-10-11
+~~~
+
+- 也可以直接使用已安裝的 `python3 -B`。只有需要封存來源才重複指定 `--source-root`。請僅選擇核准的 rollout 目錄，勿選整個使用者目錄。
+- 每次都會掃描所選目錄，去重後才按台北時間篩選。省略 `--key-file` 時，在記憶體產生單次金鑰，核對本次收集結果的簽章。預設只寫標準輸出，沒有可再次驗簽的 JSON。另指定 `--output` 才會儲存 Markdown，請存於來源目錄之外。
+- 額度與重置需要 `--include-account-usage`。模型切換、側聊及選用的離線 `--threads-db` 均可沿用。預設不查 Prometheus、不送資料至 Collector，也不啟用任何排程。
+- 這個選項用記憶體換取較少的檔案寫入，讀取量仍取決於所選來源。大型目錄須留意記憶體需求，來源消失後無法回查。需要保存可重現輸入時用下方簽章檔流程。
 
 ## 產生可重現的比較
 
@@ -31,7 +45,7 @@ python3 scripts/toolkit.py @comparison
 ```
 
 - 日期與未指定偏移量的時刻使用台北時間 UTC+8。帶偏移量的 ISO 時刻轉為台北時間。界線精確到秒，含起點、不含終點。切換時刻本身屬於後段。若只需單一期間，移除 `--split-at` 和對應時刻。
-- 只接受一份未依 session 篩選、含所有角色的已驗簽 JSON。會重新驗證 schema、HMAC、費率卡、重複回應與觀測關聯。舊費率卡請兩步都指定同一 `--rate-card`。不要餵入合併後的公司資料或 CSV。
+- `--report` 與 `--source-root` 互斥。讀檔時必須提供 `--key-file`，只接受一份未依 session 篩選、含所有角色的已驗簽 JSON。會重新驗證 schema、HMAC、費率卡、重複回應與觀測關聯。舊費率卡請兩步都指定同一 `--rate-card`。不要餵入合併後的公司資料或 CSV。
 - 封存複本會去重。檔名與目錄日期不決定歸屬。舊匯出若漏掉子代理，請從 rollout 重新匯出，合併器無從還原未記錄的回應。
 - 預設不查網路。省略 `--output` 會輸出 UTF-8 Markdown。省略 `--include-account-usage` 仍可比較 tokens，但無額度資料。另有 `--official-usage` 會連線至供應商，本流程不需要。
 - 報表含使用量、時段、模型與 Credits 淨變化。分享前先審閱敏感程度，只分享核准的摘要。不要分享金鑰或簽章 JSON。

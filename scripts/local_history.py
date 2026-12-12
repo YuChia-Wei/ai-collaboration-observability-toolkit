@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import csv
 import datetime as dt
-import hmac
 import io
 import json
 import sqlite3
@@ -29,6 +28,7 @@ def connect(folder, key):
         src.require(not (folder / name).is_symlink())
     db = sqlite3.connect(folder / "private.sqlite", timeout=15)
     db.executescript("""
+        PRAGMA temp_store=MEMORY;
         CREATE TABLE IF NOT EXISTS metadata(name TEXT PRIMARY KEY, value TEXT);
         CREATE TABLE IF NOT EXISTS files(path TEXT PRIMARY KEY, revision TEXT);
         CREATE TABLE IF NOT EXISTS observations(
@@ -134,7 +134,7 @@ def sources(args, db, key, counters, now, cutoff):
                     continue
                 # A later append or rotation will be picked up by the next pass.
                 db.execute("INSERT OR REPLACE INTO files VALUES(?,?)", (name, expected))
-            src.require(hmac.compare_digest(usage._sign(report, key)["signature"], report["signature"]))
+            usage.verify_collected_report(report, key)
             yield from records(report, args, counters, db, now, cutoff)
     for path in args.report:
         if changed(path):
@@ -185,7 +185,7 @@ def put(db, entries, key, now, cutoff, counters):
         digest = usage._pseudonym(key, "local-event", *identity)
         chain = (usage._pseudonym(key, "local-chain", identity[2]) if source == "agy_result"
                  else row.pop("_owner", None))
-        payload = json.dumps(row, sort_keys=True, allow_nan=False)
+        payload = json.dumps(row, sort_keys=True, allow_nan=False, separators=(",", ":"))
         previous = db.execute("SELECT payload,chain FROM observations WHERE identity=?", (digest,)).fetchone()
         if previous:
             old = json.loads(previous[0])
@@ -292,11 +292,23 @@ def serialize(rows):
     output = io.StringIO(newline="")
     writer = csv.writer(output, lineterminator="\n")
     for row in rows:
-        writer.writerow([json.dumps(row, ensure_ascii=False, allow_nan=False)])
+        writer.writerow([json.dumps(row, ensure_ascii=False, allow_nan=False, separators=(",", ":"))])
     return output.getvalue()
 
 
-def update(db, args, key, now, extra=(), *, skip_idle=False):
+def _write_if_changed(path, text):
+    """Skip atomic replacement on exact replays. Never follow a pre-existing output symlink."""
+    if not path.is_symlink() and path.is_file():
+        data = memoryview(text.encode("utf-8"))
+        if path.stat().st_size == len(data):
+            chunk = 64 * 1024
+            with path.open("rb") as current:
+                if all(current.read(chunk) == data[i:i + chunk] for i in range(0, len(data), chunk)):
+                    return
+    usage.write_text(text, path)
+
+
+def update(db, args, key, now, extra=(), *, skip_idle=False, heartbeat=False):
     from scripts import history_dashboards
 
     at = src.stamp(now.isoformat())
@@ -318,8 +330,19 @@ def update(db, args, key, now, extra=(), *, skip_idle=False):
         put(db, sources(args, db, key, counters, at, cutoff), key, at, cutoff, counters)
         if extra:
             put(db, extra, key, at, cutoff, counters)
-        if skip_idle and db.total_changes == before and not counters["unstable"]:
-            return False
+        dest = args.store / "read"
+        events = dest / "history.csv"
+        scan = dest / "scan.csv"
+        if args.watch_seconds and args.source_root:
+            counters.setdefault("unstable", 0)
+        status = serialize([dict(kind="scan", observed=at, imported=at, prior=cutoff, **counters)])
+        if (skip_idle and db.total_changes == before and not args.prometheus_port
+                and not events.is_symlink() and events.is_file() and not scan.is_symlink() and scan.is_file()):
+            if not heartbeat and not counters["unstable"]:
+                return False
+            # Do not read or serialize all retained observations just to advance scan time.
+            usage.write_text(status, scan)
+            return
         rows = project(db)
         if args.prometheus_port:
             from scripts import session_insights_io
@@ -337,19 +360,17 @@ def update(db, args, key, now, extra=(), *, skip_idle=False):
             db.execute("INSERT OR REPLACE INTO observations VALUES(?,NULL,?,?,?)",
                        (identity, check["observed"], at, json.dumps(check)))
             rows = project(db)
-        if args.watch_seconds and args.source_root:
-            counters.setdefault("unstable", 0)
-        rows.append(dict(kind="scan", observed=at, imported=at, prior=cutoff, **counters))
         if args.summary:
             summary = share(rows, bounds(args.a_from, args.a_to), bounds(args.b_from, args.b_to),
                             (args.a_filter, args.b_filter))
         # Keep the writer lock through the atomic replace. Rebuild after interruptions.
-        dest = args.store / "read"
         dest.mkdir(mode=0o700, exist_ok=True)
         history_dashboards.install(args.store / "dashboards", rows)
         if args.summary:
-            usage.write_text(summary, args.summary)
-        usage.write_text(serialize(rows), dest / "history.csv")
+            _write_if_changed(args.summary, summary)
+        _write_if_changed(events, serialize(rows))
+        # Publish freshness last. An interrupted refresh must not claim newer coverage.
+        usage.write_text(status, scan)
 
 
 def bounds(left, right):
@@ -450,8 +471,8 @@ def command(args):
             while True:
                 try:
                     # Fast watch polls file revisions, rebuilding only on change or heartbeat.
-                    idle = bool(args.watch_seconds and not args.prometheus_port and time.monotonic() < refresh)
-                    if update(db, args, key, dt.datetime.now(dt.UTC), skip_idle=idle) is not False:
+                    if update(db, args, key, dt.datetime.now(dt.UTC), skip_idle=bool(refresh),
+                              heartbeat=time.monotonic() >= refresh) is not False:
                         refresh = time.monotonic() + 60
                         print("history_updated", flush=True)
                 except FAILURES:
