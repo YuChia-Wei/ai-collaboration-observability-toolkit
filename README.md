@@ -135,6 +135,21 @@ session；官方估算與本機 credits equivalent 分開，缺失保留明確�
 Prometheus／Loki index labels。操作與隱私界線見
 [Session usage](docs/SESSION-USAGE.md)。
 
+### Codex 訂閱額度與模型用量效率
+
+`session-insights` 可用一份已驗簽的全執行緒 JSON，在本機產生台北時間的
+每日與模型切換前後比較。支援訂閱額度重置的觀測區間、分段消耗及資料缺口，
+另可選用 Prometheus v3 同期對帳。提供兩份
+Core／Evaluation 選用儀表板「Codex 訂閱額度與 Credits 監控」及「模型用量效率」。
+預設不傳送資料，詳見[操作步驟與解讀限制](docs/CODEX-INSIGHTS.zh-TW.md)。
+
+### 多工具歷史查詢
+
+私人 Core／Evaluation 可選用 `local-history` 和 `compose.history.yaml`，
+在 Grafana 依觀測時間查詢總覽、訂閱與重置、API 分帳、模型 A/B、
+跨工具委派與資料品質。支援封存補讀與匿名 Markdown，不會自動啟動。
+詳見[操作、來源契約與合成驗收](docs/MULTI-TOOL-HISTORY.zh-TW.md)。
+
 ## Dashboard
 
 - Collector 健康狀態（Collector Health）

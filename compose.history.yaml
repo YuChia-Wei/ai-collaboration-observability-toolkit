@@ -1,0 +1,28 @@
+# Opt-in only, Core or Evaluation. Replaces compose.insights.yaml.
+services:
+  history:
+    image: postgres:18.7-alpine
+    environment:
+      POSTGRES_HOST_AUTH_METHOD: trust
+      POSTGRES_DB: history
+    command: ["postgres", "-c", "hba_file=/etc/history.hba", "-c", "timezone=Asia/Taipei"]
+    tmpfs:
+      - /var/lib/postgresql
+    volumes:
+      - ./config/history/access.conf:/etc/history.hba:ro
+      - ./config/history/views.sql:/docker-entrypoint-initdb.d/history.sql:ro
+      - ${HISTORY_STORE:?set HISTORY_STORE}/read:/history:ro
+    networks: [history]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-d", "history", "-U", "viewer", "-h", "127.0.0.1"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+  grafana:
+    networks: [observability, history]
+    volumes:
+      - ${HISTORY_STORE:?set HISTORY_STORE}/dashboards:/var/lib/grafana/dashboards:ro
+      - ./config/history/datasources.yml:/etc/grafana/provisioning/datasources/datasources.yml:ro
+networks:
+  history:
+    internal: true

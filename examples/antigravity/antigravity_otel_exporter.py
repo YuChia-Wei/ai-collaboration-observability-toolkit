@@ -398,6 +398,36 @@ def _emit(
             print(f"Antigravity OTLP export skipped: {type(exc).__name__}", file=sys.stderr)
 
 
+def model_settings(value: Any) -> tuple[str, str]:
+    """Bounded configured family and effort. Orchestrator does not prove routing."""
+    unknown = ("unknown", "unknown")
+    if not isinstance(value, str) or not value.isascii() or len(value) > 90:
+        return unknown
+    name = re.sub(r"[ ()_-]+", "-", value.strip().lower()).strip("-")
+    name = name.replace("extra-high", "xhigh").removesuffix("-thinking")
+    if name.startswith("orchestrator-"):
+        planner = name.removeprefix("orchestrator-")
+        if re.fullmatch(r"(?:gemini-4-(?:carbon|neon)|claude-opus-5[.-]5)(?:-(?:low|medium|high|xhigh|max))?", planner):
+            return "orchestrator", "unknown"
+    match = re.fullmatch(
+        r"(gemini-(?:4-(?:neon|carbon|hydrogen|argon)|[1-9](?:\.[0-9])?-(?:pro|flash))"
+        r"|orchestrator|claude-(?:opus|sonnet|haiku)-[1-9](?:[.-][0-9])?)"
+        r"(?:-thinking)?(?:-(minimal|low|medium|high|extra|xhigh|max|ultra))?", name)
+    if not match:
+        return unknown
+    model, effort = match.groups()
+    if model.startswith("claude-"):
+        model = re.sub(r"(\d)-(\d)$", r"\1.\2", model)
+    return model, ("xhigh" if effort == "extra" else effort or "unknown")
+
+
+def model_family(value: Any) -> str:
+    model, effort = model_settings(value)
+    if model.startswith("gemini-") and effort in ("low", "medium", "high", "xhigh"):
+        return f"{model}-{effort}"
+    return model
+
+
 def _model_from_payload(payload: dict[str, Any]) -> str:
     """Read documented model metadata without reading conversation content.
 
@@ -407,10 +437,11 @@ def _model_from_payload(payload: dict[str, Any]) -> str:
     """
     hook_model = payload.get("modelName")
     if hook_model:
-        return _safe_text(hook_model, fallback="unknown")
+        return model_family(hook_model)
     model = payload.get("model")
     if isinstance(model, dict):
-        return _safe_text(model.get("id") or model.get("display_name"), fallback="unknown")
+        family = model_family(model.get("id"))
+        return family if family != "unknown" else model_family(model.get("display_name"))
     return "unknown"
 
 
@@ -446,8 +477,8 @@ def _common_context(
     product = _detect_product(payload, args.product)
     version = _safe_text(payload.get("version") or state.get("version"), fallback="unknown")
     model = _model_from_payload(payload)
-    if model == "unknown":
-        model = _safe_text(state.get("model"), fallback="unknown")
+    if not payload.get("modelName") and not payload.get("model"):
+        model = model_family(state.get("model"))
     state["model"] = model
     include_session = args.include_session_hash
     if include_session is None:
@@ -485,8 +516,8 @@ def handle_hook(args: argparse.Namespace) -> int:
         invocations = {}
         state["invocations"] = invocations
     model = _model_from_payload(payload)
-    if model == "unknown":
-        model = _safe_text(state.get("model"), fallback="unknown")
+    if not payload.get("modelName") and not payload.get("model"):
+        model = model_family(state.get("model"))
     state["model"] = model
     resource = _resource_attributes(
         product=product,

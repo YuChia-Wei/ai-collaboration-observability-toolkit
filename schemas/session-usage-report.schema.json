@@ -227,6 +227,10 @@
           "type": "integer",
           "minimum": 0
         },
+        "inherited_metadata_records": {"type": "integer", "minimum": 0},
+        "missing_checkpoint_records": {"type": "integer", "minimum": 0},
+        "checkpoint_offset_threads": {"type": "integer", "minimum": 0},
+        "checkpoint_mismatch_threads": {"type": "integer", "minimum": 0},
         "unverified_thread_totals": {
           "type": "integer",
           "minimum": 0
@@ -392,6 +396,11 @@
                     "type": "null"
                   }
                 ]
+              },
+              "available_resets": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9223372036854775807
               },
               "ordinary_usage_allowed": {
                 "anyOf": [
@@ -1505,6 +1514,7 @@
         "operation_basis": {
           "enum": [
             "turn_context",
+            "thread_settings",
             "codex_auto_review_signal",
             "missing_context"
           ]
@@ -1656,6 +1666,7 @@
         "operation_basis": {
           "enum": [
             "turn_context",
+            "thread_settings",
             "codex_auto_review_signal",
             "missing_context"
           ]

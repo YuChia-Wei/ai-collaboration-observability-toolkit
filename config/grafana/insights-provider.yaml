@@ -1,0 +1,21 @@
+apiVersion: 1
+providers:
+  - name: AI Collaboration Observability
+    orgId: 1
+    folder: AI Collaboration
+    type: file
+    disableDeletion: false
+    updateIntervalSeconds: 30
+    allowUiUpdates: false
+    options:
+      path: /var/lib/grafana/dashboards
+      foldersFromFilesStructure: false
+  - name: Local Codex insights
+    orgId: 1
+    folder: Codex Local
+    type: file
+    disableDeletion: false
+    allowUiUpdates: false
+    updateIntervalSeconds: 30
+    options:
+      path: /var/lib/grafana/local-insights

@@ -128,7 +128,7 @@ class AntigravityExampleTests(unittest.TestCase):
                 state_dir=root / "state",
                 capture_dir=root / "capture",
             )
-            self.assertIn("AGY Gemini 3.6 Flash", result.stdout)
+            self.assertIn("AGY gemini-3.6-flash-high", result.stdout)
             payloads = self.captured_payloads(root / "capture")
             self.assertEqual(len(payloads), 2)
             rendered = json.dumps(payloads, sort_keys=True)
@@ -146,7 +146,7 @@ class AntigravityExampleTests(unittest.TestCase):
                 "antigravity_tool_confirmation_pending",
             ):
                 self.assertIn(metric_name, rendered)
-            self.assertIn("Gemini 3.6 Flash (High)", rendered)
+            self.assertIn("gemini-3.6-flash-high", rendered)
             self.assertIn("antigravity.status.changed", rendered)
             self.assertIn("ai_context.session.id", rendered)
             self.assertIn('"ai_agent.provider"', rendered)

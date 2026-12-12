@@ -1,5 +1,24 @@
 # Privacy and data minimization
 
+## Opt-in private Grafana history
+
+`local-history` reads only selected sources. Its ledger contains sensitive
+timestamps, numeric usage, account snapshots and local HMACs for idempotence.
+Keep the key, inputs and store separate, outside the repository. Use a private
+directory with restrictive access controls. A store is dedicated to one account
+set. Never mount the ledger or key into a container.
+
+The [history overlay](MULTI-TOOL-HISTORY.zh-TW.md) gives Grafana read access to
+the minimized projection via an internal network and a SELECT-only database
+role. Container-local initialization uses a Unix socket. Network authentication
+trusts only the viewer role for the history database. Anyone with access to
+Grafana queries or that network can see **all** projected history, including
+financial details. Do not use on a shared host, connect other services to that
+network, combine with Corporate, or expose Grafana externally. No live account
+credentials, raw CLI output, identifiers, directory names or file fingerprints
+belong in the projection. History files persist independently of Docker
+volumes. Turning off imports leaves historical observations intact.
+
 ## Threat model
 
 Development telemetry can accidentally copy the most sensitive parts of a software project:
@@ -100,6 +119,33 @@ official thread estimates are kept distinct from local cost equivalents.
 Pseudonymous session/response/observation keys remain high-cardinality identifiers. They
 must never become Prometheus labels or Loki index labels. This separate file
 workflow does not loosen the Collector allowlist or enable a source archive.
+
+### Local subscription views
+
+`session-insights` reads one authenticated all-session export. It rejects
+company merges and filtered inputs. Select one account and a private stack.
+Same-plan account switches cannot be identified without identity data.
+The local Markdown contains aggregate volumes, dates, model configuration and
+balance changes. Review it before sharing. Keep keys, signed reports and
+generated Markdown outside the checkout.
+
+No network is used by default. Only an explicit `--prometheus-port` queries
+the loopback Prometheus read API. Only `--publish-local core` or
+`--publish-local evaluation` sends aggregate gauges to the existing loopback
+OTLP HTTP Collector. Both use numeric ports, no proxies or redirects.
+No report, plan, session key, credential, source path or free text is sent.
+Timestamps and balances are numeric gauge values. The Corporate Collector
+drops the entire `codex_local_` family. No Phoenix or Loki events are created.
+Once enabled, gauges are visible to local Grafana and Prometheus readers
+under the stack's normal retention and backup policies. Stopping imports
+does not erase history. See [operation and scope](CODEX-INSIGHTS.zh-TW.md).
+
+The optional signed reset availability field is a nonnegative count only.
+No voucher identifier, status, title, expiry, reason or redemption detail
+is collected. The same opt-in gauges include only aggregate transition counts
+and at most eight recent observation intervals in fixed slots. Observation
+times and import times remain values. There are no new account operations,
+redemptions, purchases, background jobs or per-event labels.
 The default path remains offline; the official read opt-in sends selected
 thread identifiers to Codex services and does not upload local transcripts
 or report files. Access, retention, deletion, key distribution, and

@@ -141,7 +141,7 @@ def normalize_rate_limits(raw: Any, observed_at: str) -> dict[str, Any] | None:
         ordinary = _field(ordinary_source, "ordinaryUsageAllowed", "ordinary_usage_allowed")
         if ordinary is not None and type(ordinary) is not bool:
             raise _Invalid()
-        return {
+        result = {
             "observed_at": _observed_at(observed_at),
             "plan_type": plan if isinstance(plan, str) and plan in PLANS else "unknown",
             "credits": _credits(raw.get("credits")),
@@ -149,6 +149,13 @@ def normalize_rate_limits(raw: Any, observed_at: str) -> dict[str, Any] | None:
             "secondary": _window(raw.get("secondary")),
             "ordinary_usage_allowed": ordinary,
         }
+        # Availability is independent of redemption. Never retain voucher details.
+        summary = _field(outer, "rateLimitResetCredits", "rate_limit_reset_credits")
+        if isinstance(summary, dict):
+            count = _field(summary, "availableCount", "available_count")
+            if type(count) is int and 0 <= count <= MAX_INT64:
+                result["available_resets"] = count
+        return result
     except _Invalid:
         return None
 

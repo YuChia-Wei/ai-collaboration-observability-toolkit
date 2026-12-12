@@ -1,0 +1,1369 @@
+{
+  "uid": "codex-local-efficiency",
+  "title": "模型用量效率",
+  "description": "比較本機匯入前後時段的回應、快取、推理與週額度期間觀察。",
+  "tags": [
+    "Codex",
+    "local"
+  ],
+  "timezone": "Asia/Taipei",
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": false,
+  "refresh": "1m",
+  "time": {
+    "from": "now-7d",
+    "to": "now"
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "model",
+        "label": "設定模型",
+        "type": "query",
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "datasource": {"type": "prometheus", "uid": "prometheus"},
+        "refresh": 1,
+        "definition": "label_values(codex_local_responses, gen_ai_request_model)",
+        "query": {
+          "query": "label_values(codex_local_responses, gen_ai_request_model)",
+          "refId": "VariableQuery"
+        },
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": "$__all"
+        }
+      },
+      {
+        "name": "effort",
+        "label": "推理強度",
+        "type": "query",
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "datasource": {"type": "prometheus", "uid": "prometheus"},
+        "refresh": 1,
+        "definition": "label_values(codex_local_responses, type)",
+        "query": {
+          "query": "label_values(codex_local_responses, type)",
+          "refId": "VariableQuery"
+        },
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": "$__all"
+        }
+      },
+      {
+        "name": "speed",
+        "label": "速度",
+        "type": "query",
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "datasource": {"type": "prometheus", "uid": "prometheus"},
+        "refresh": 1,
+        "definition": "label_values(codex_local_responses, tier)",
+        "query": {
+          "query": "label_values(codex_local_responses, tier)",
+          "refId": "VariableQuery"
+        },
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": "$__all"
+        }
+      },
+      {
+        "name": "role",
+        "label": "代理角色",
+        "type": "query",
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "datasource": {"type": "prometheus", "uid": "prometheus"},
+        "refresh": 1,
+        "definition": "label_values(codex_local_responses, agent_role)",
+        "query": {
+          "query": "label_values(codex_local_responses, agent_role)",
+          "refId": "VariableQuery"
+        },
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": "$__all"
+        }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "text",
+      "title": "期間比較｜台北時間",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 4
+      },
+      "description": "期間比較｜台北時間",
+      "options": {
+        "mode": "markdown",
+        "content": "**before／after** 為指定切換點前後，**whole** 為未切分的期間。上下界由本機報表指定，含起點、不含終點。時間選擇器決定查看哪一次匯入，僅保留當時最近 24 小時內的最新批次。\n\n選單篩選逐筆彙總，不改變帳戶觀察值。角色 approval_reviewer 表示自動審核。設定不證明實際路由或扣額。"
+      }
+    },
+    {
+      "id": 2,
+      "title": "期間起點",
+      "description": "含起點。",
+      "type": "stat",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 6,
+        "h": 5
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "dateTimeAsIso",
+          "noValue": "—",
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(last_over_time(codex_local_start_seconds[24h]) and ((timestamp(codex_local_start_seconds) == scalar(max(last_over_time(codex_local_export_seconds[24h])))) or (last_over_time(timestamp(codex_local_start_seconds)[24h:2m]) == scalar(max(last_over_time(codex_local_export_seconds[24h])))))) * 1000",
+          "legendFormat": "{{stage}}",
+          "instant": true,
+          "range": false,
+          "editorMode": "code"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "期間終點",
+      "description": "不含終點。",
+      "type": "stat",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {
+        "x": 6,
+        "y": 4,
+        "w": 6,
+        "h": 5
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "dateTimeAsIso",
+          "noValue": "—",
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(last_over_time(codex_local_end_seconds[24h]) and ((timestamp(codex_local_end_seconds) == scalar(max(last_over_time(codex_local_export_seconds[24h])))) or (last_over_time(timestamp(codex_local_end_seconds)[24h:2m]) == scalar(max(last_over_time(codex_local_export_seconds[24h])))))) * 1000",
+          "legendFormat": "{{stage}}",
+          "instant": true,
+          "range": false,
+          "editorMode": "code"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "全期設定組成",
+      "description": "全期間含所有角色，未知或路由歧義無法證明單一模型。",
+      "type": "stat",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {
+        "x": 12,
+        "y": 4,
+        "w": 6,
+        "h": 5
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "—",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "未確定",
+                  "index": 0
+                },
+                "1": {
+                  "text": "單一設定",
+                  "index": 1
+                },
+                "2": {
+                  "text": "混用",
+                  "index": 2
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(last_over_time(codex_local_period_mix[24h]) and ((timestamp(codex_local_period_mix) == scalar(max(last_over_time(codex_local_export_seconds[24h])))) or (last_over_time(timestamp(codex_local_period_mix)[24h:2m]) == scalar(max(last_over_time(codex_local_export_seconds[24h]))))))",
+          "legendFormat": "{{stage}}",
+          "instant": true,
+          "range": false,
+          "editorMode": "code"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "全檔中繼資料",
+      "description": "任何來源的缺漏都會降低覆蓋。",
+      "type": "stat",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {
+        "x": 18,
+        "y": 4,
+        "w": 6,
+        "h": 5
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "—",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "部分",
+                  "index": 0
+                },
+                "1": {
+                  "text": "完整",
+                  "index": 1
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(last_over_time(codex_local_metadata_complete[24h]) and ((timestamp(codex_local_metadata_complete) == scalar(max(last_over_time(codex_local_export_seconds[24h])))) or (last_over_time(timestamp(codex_local_metadata_complete)[24h:2m]) == scalar(max(last_over_time(codex_local_export_seconds[24h]))))))",
+          "legendFormat": "{{stage}}",
+          "instant": true,
+          "range": false,
+          "editorMode": "code"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "回應數",
+      "description": "已套用選單條件。快取包含於輸入，推理包含於輸出。",
+      "type": "stat",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {
+        "x": 0,
+        "y": 9,
+        "w": 6,
+        "h": 5
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "—",
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by(stage) ((last_over_time(codex_local_responses{gen_ai_request_model=~\"$model\",type=~\"$effort\",tier=~\"$speed\",agent_role=~\"$role\"}[24h]) and ((timestamp(codex_local_responses{gen_ai_request_model=~\"$model\",type=~\"$effort\",tier=~\"$speed\",agent_role=~\"$role\"}) == scalar(max(last_over_time(codex_local_export_seconds[24h])))) or (last_over_time(timestamp(codex_local_responses{gen_ai_request_model=~\"$model\",type=~\"$effort\",tier=~\"$speed\",agent_role=~\"$role\"})[24h:2m]) == scalar(max(last_over_time(codex_local_export_seconds[24h])))))))",
+          "legendFormat": "{{stage}}",
+          "instant": true,
+          "range": false,
+          "editorMode": "code"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "title": "總 tokens",
+      "description": "已套用選單條件。快取包含於輸入，推理包含於輸出。",
+      "type": "stat",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {
+        "x": 6,
+        "y": 9,
+        "w": 6,
+        "h": 5
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "—",
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by(stage) ((last_over_time(codex_local_total_tokens{gen_ai_request_model=~\"$model\",type=~\"$effort\",tier=~\"$speed\",agent_role=~\"$role\"}[24h]) and ((timestamp(codex_local_total_tokens{gen_ai_request_model=~\"$model\",type=~\"$effort\",tier=~\"$speed\",agent_role=~\"$role\"}) == scalar(max(last_over_time(codex_local_export_seconds[24h])))) or (last_over_time(timestamp(codex_local_total_tokens{gen_ai_request_model=~\"$model\",type=~\"$effort\",tier=~\"$speed\",agent_role=~\"$role\"})[24h:2m]) == scalar(max(last_over_time(codex_local_export_seconds[24h])))))))",
+          "legendFormat": "{{stage}}",
+          "instant": true,
+          "range": false,
+          "editorMode": "code"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "title": "每筆平均 tokens",
+      "description": "已套用選單條件。快取包含於輸入，推理包含於輸出。",
+      "type": "stat",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {
+        "x": 12,
+        "y": 9,
+        "w": 6,
+        "h": 5
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "—",
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by(stage) ((last_over_time(codex_local_total_tokens{gen_ai_request_model=~\"$model\",type=~\"$effort\",tier=~\"$speed\",agent_role=~\"$role\"}[24h]) and ((timestamp(codex_local_total_tokens{gen_ai_request_model=~\"$model\",type=~\"$effort\",tier=~\"$speed\",agent_role=~\"$role\"}) == scalar(max(last_over_time(codex_local_export_seconds[24h])))) or (last_over_time(timestamp(codex_local_total_tokens{gen_ai_request_model=~\"$model\",type=~\"$effort\",tier=~\"$speed\",agent_role=~\"$role\"})[24h:2m]) == scalar(max(last_over_time(codex_local_export_seconds[24h]))))))) / sum by(stage) ((last_over_time(codex_local_responses{gen_ai_request_model=~\"$model\",type=~\"$effort\",tier=~\"$speed\",agent_role=~\"$role\"}[24h]) and ((timestamp(codex_local_responses{gen_ai_request_model=~\"$model\",type=~\"$effort\",tier=~\"$speed\",agent_role=~\"$role\"}) == scalar(max(last_over_time(codex_local_export_seconds[24h])))) or (last_over_time(timestamp(codex_local_responses{gen_ai_request_model=~\"$model\",type=~\"$effort\",tier=~\"$speed\",agent_role=~\"$role\"})[24h:2m]) == scalar(max(last_over_time(codex_local_export_seconds[24h])))))))",
+          "legendFormat": "{{stage}}",
+          "instant": true,
+          "range": false,
+          "editorMode": "code"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "title": "輸入",
+      "description": "已套用選單條件。快取包含於輸入，推理包含於輸出。",
+      "type": "stat",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {
+        "x": 18,
+        "y": 9,
+        "w": 6,
+        "h": 5
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "—",
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by(stage) ((last_over_time(codex_local_input_tokens{gen_ai_request_model=~\"$model\",type=~\"$effort\",tier=~\"$speed\",agent_role=~\"$role\"}[24h]) and ((timestamp(codex_local_input_tokens{gen_ai_request_model=~\"$model\",type=~\"$effort\",tier=~\"$speed\",agent_role=~\"$role\"}) == scalar(max(last_over_time(codex_local_export_seconds[24h])))) or (last_over_time(timestamp(codex_local_input_tokens{gen_ai_request_model=~\"$model\",type=~\"$effort\",tier=~\"$speed\",agent_role=~\"$role\"})[24h:2m]) == scalar(max(last_over_time(codex_local_export_seconds[24h])))))))",
+          "legendFormat": "{{stage}}",
+          "instant": true,
+          "range": false,
+          "editorMode": "code"
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "title": "快取讀取",
+      "description": "已套用選單條件。快取包含於輸入，推理包含於輸出。",
+      "type": "stat",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {
+        "x": 0,
+        "y": 14,
+        "w": 6,
+        "h": 5
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "—",
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by(stage) ((last_over_time(codex_local_cached_input_tokens{gen_ai_request_model=~\"$model\",type=~\"$effort\",tier=~\"$speed\",agent_role=~\"$role\"}[24h]) and ((timestamp(codex_local_cached_input_tokens{gen_ai_request_model=~\"$model\",type=~\"$effort\",tier=~\"$speed\",agent_role=~\"$role\"}) == scalar(max(last_over_time(codex_local_export_seconds[24h])))) or (last_over_time(timestamp(codex_local_cached_input_tokens{gen_ai_request_model=~\"$model\",type=~\"$effort\",tier=~\"$speed\",agent_role=~\"$role\"})[24h:2m]) == scalar(max(last_over_time(codex_local_export_seconds[24h])))))))",
+          "legendFormat": "{{stage}}",
+          "instant": true,
+          "range": false,
+          "editorMode": "code"
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "title": "快取寫入",
+      "description": "已套用選單條件。快取包含於輸入，推理包含於輸出。",
+      "type": "stat",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {
+        "x": 6,
+        "y": 14,
+        "w": 6,
+        "h": 5
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "—",
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by(stage) ((last_over_time(codex_local_cache_write_input_tokens{gen_ai_request_model=~\"$model\",type=~\"$effort\",tier=~\"$speed\",agent_role=~\"$role\"}[24h]) and ((timestamp(codex_local_cache_write_input_tokens{gen_ai_request_model=~\"$model\",type=~\"$effort\",tier=~\"$speed\",agent_role=~\"$role\"}) == scalar(max(last_over_time(codex_local_export_seconds[24h])))) or (last_over_time(timestamp(codex_local_cache_write_input_tokens{gen_ai_request_model=~\"$model\",type=~\"$effort\",tier=~\"$speed\",agent_role=~\"$role\"})[24h:2m]) == scalar(max(last_over_time(codex_local_export_seconds[24h])))))))",
+          "legendFormat": "{{stage}}",
+          "instant": true,
+          "range": false,
+          "editorMode": "code"
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "title": "輸出",
+      "description": "已套用選單條件。快取包含於輸入，推理包含於輸出。",
+      "type": "stat",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {
+        "x": 12,
+        "y": 14,
+        "w": 6,
+        "h": 5
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "—",
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by(stage) ((last_over_time(codex_local_output_tokens{gen_ai_request_model=~\"$model\",type=~\"$effort\",tier=~\"$speed\",agent_role=~\"$role\"}[24h]) and ((timestamp(codex_local_output_tokens{gen_ai_request_model=~\"$model\",type=~\"$effort\",tier=~\"$speed\",agent_role=~\"$role\"}) == scalar(max(last_over_time(codex_local_export_seconds[24h])))) or (last_over_time(timestamp(codex_local_output_tokens{gen_ai_request_model=~\"$model\",type=~\"$effort\",tier=~\"$speed\",agent_role=~\"$role\"})[24h:2m]) == scalar(max(last_over_time(codex_local_export_seconds[24h])))))))",
+          "legendFormat": "{{stage}}",
+          "instant": true,
+          "range": false,
+          "editorMode": "code"
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "title": "推理輸出",
+      "description": "已套用選單條件。快取包含於輸入，推理包含於輸出。",
+      "type": "stat",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {
+        "x": 18,
+        "y": 14,
+        "w": 6,
+        "h": 5
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "—",
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by(stage) ((last_over_time(codex_local_reasoning_output_tokens{gen_ai_request_model=~\"$model\",type=~\"$effort\",tier=~\"$speed\",agent_role=~\"$role\"}[24h]) and ((timestamp(codex_local_reasoning_output_tokens{gen_ai_request_model=~\"$model\",type=~\"$effort\",tier=~\"$speed\",agent_role=~\"$role\"}) == scalar(max(last_over_time(codex_local_export_seconds[24h])))) or (last_over_time(timestamp(codex_local_reasoning_output_tokens{gen_ai_request_model=~\"$model\",type=~\"$effort\",tier=~\"$speed\",agent_role=~\"$role\"})[24h:2m]) == scalar(max(last_over_time(codex_local_export_seconds[24h])))))))",
+          "legendFormat": "{{stage}}",
+          "instant": true,
+          "range": false,
+          "editorMode": "code"
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "title": "各組 tokens｜設定模型、強度、速度、角色",
+      "description": "模型缺值包含未映射及自動審核。欄位依序為時段、模型、推理、速度、角色。",
+      "type": "bargauge",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {
+        "x": 0,
+        "y": 19,
+        "w": 24,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "—",
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "label_replace((last_over_time(codex_local_total_tokens{gen_ai_request_model=~\"$model\",type=~\"$effort\",tier=~\"$speed\",agent_role=~\"$role\"}[24h]) and ((timestamp(codex_local_total_tokens{gen_ai_request_model=~\"$model\",type=~\"$effort\",tier=~\"$speed\",agent_role=~\"$role\"}) == scalar(max(last_over_time(codex_local_export_seconds[24h])))) or (last_over_time(timestamp(codex_local_total_tokens{gen_ai_request_model=~\"$model\",type=~\"$effort\",tier=~\"$speed\",agent_role=~\"$role\"})[24h:2m]) == scalar(max(last_over_time(codex_local_export_seconds[24h])))))), \"gen_ai_request_model\", \"unmapped\", \"gen_ai_request_model\", \"^$\")",
+          "legendFormat": "{{stage}} · {{gen_ai_request_model}} · {{type}} · {{tier}} · {{agent_role}}",
+          "instant": true,
+          "range": false,
+          "editorMode": "code"
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "type": "text",
+      "title": "帳戶週額度｜全期觀察，不套用選單",
+      "gridPos": {
+        "x": 0,
+        "y": 27,
+        "w": 24,
+        "h": 3
+      },
+      "description": "帳戶週額度｜全期觀察，不套用選單",
+      "options": {
+        "mode": "markdown",
+        "content": "按週窗口分段，重置前後的觀測缺口不列入效率。只計有 tokens 的區段，各段含末快照、不含首快照。混用、未記錄工作與並行活動都影響結果。**禁止用來推算特定模型或對話扣額。**"
+      }
+    },
+    {
+      "id": 16,
+      "title": "資料限制",
+      "description": "所有代理與模型，分母為零或無法對齊時留空。",
+      "type": "stat",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {
+        "x": 0,
+        "y": 30,
+        "w": 6,
+        "h": 5
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "—",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "可觀察",
+                  "index": 0
+                },
+                "1": {
+                  "text": "快照不足",
+                  "index": 1
+                },
+                "2": {
+                  "text": "快照衝突",
+                  "index": 2
+                },
+                "3": {
+                  "text": "方案變動或未知",
+                  "index": 3
+                },
+                "4": {
+                  "text": "週窗口不足",
+                  "index": 4
+                },
+                "5": {
+                  "text": "跨重置",
+                  "index": 5
+                },
+                "6": {
+                  "text": "窗口過期",
+                  "index": 6
+                },
+                "7": {
+                  "text": "窗口內回落",
+                  "index": 7
+                },
+                "8": {
+                  "text": "無對齊回應",
+                  "index": 8
+                },
+                "9": {
+                  "text": "證據不足",
+                  "index": 9
+                },
+                "10": {
+                  "text": "部分覆蓋",
+                  "index": 10
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(last_over_time(codex_local_weekly_status[24h]) and ((timestamp(codex_local_weekly_status) == scalar(max(last_over_time(codex_local_export_seconds[24h])))) or (last_over_time(timestamp(codex_local_weekly_status)[24h:2m]) == scalar(max(last_over_time(codex_local_export_seconds[24h]))))))",
+          "legendFormat": "{{stage}}",
+          "instant": true,
+          "range": false,
+          "editorMode": "code"
+        }
+      ]
+    },
+    {
+      "id": 17,
+      "title": "觀測消耗（百分點）",
+      "description": "所有代理與模型，分母為零或無法對齊時留空。",
+      "type": "stat",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {
+        "x": 6,
+        "y": 30,
+        "w": 6,
+        "h": 5
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "—",
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(last_over_time(codex_local_weekly_points[24h]) and ((timestamp(codex_local_weekly_points) == scalar(max(last_over_time(codex_local_export_seconds[24h])))) or (last_over_time(timestamp(codex_local_weekly_points)[24h:2m]) == scalar(max(last_over_time(codex_local_export_seconds[24h]))))))",
+          "legendFormat": "{{stage}}",
+          "instant": true,
+          "range": false,
+          "editorMode": "code"
+        }
+      ]
+    },
+    {
+      "id": 18,
+      "title": "對齊回應數",
+      "description": "所有代理與模型，分母為零或無法對齊時留空。",
+      "type": "stat",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {
+        "x": 12,
+        "y": 30,
+        "w": 6,
+        "h": 5
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "—",
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(last_over_time(codex_local_matched_responses[24h]) and ((timestamp(codex_local_matched_responses) == scalar(max(last_over_time(codex_local_export_seconds[24h])))) or (last_over_time(timestamp(codex_local_matched_responses)[24h:2m]) == scalar(max(last_over_time(codex_local_export_seconds[24h]))))))",
+          "legendFormat": "{{stage}}",
+          "instant": true,
+          "range": false,
+          "editorMode": "code"
+        }
+      ]
+    },
+    {
+      "id": 19,
+      "title": "對齊 tokens",
+      "description": "所有代理與模型，分母為零或無法對齊時留空。",
+      "type": "stat",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {
+        "x": 18,
+        "y": 30,
+        "w": 6,
+        "h": 5
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "—",
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(last_over_time(codex_local_matched_total_tokens[24h]) and ((timestamp(codex_local_matched_total_tokens) == scalar(max(last_over_time(codex_local_export_seconds[24h])))) or (last_over_time(timestamp(codex_local_matched_total_tokens)[24h:2m]) == scalar(max(last_over_time(codex_local_export_seconds[24h]))))))",
+          "legendFormat": "{{stage}}",
+          "instant": true,
+          "range": false,
+          "editorMode": "code"
+        }
+      ]
+    },
+    {
+      "id": 20,
+      "title": "帳戶快照數",
+      "description": "所有代理與模型，分母為零或無法對齊時留空。",
+      "type": "stat",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {
+        "x": 0,
+        "y": 35,
+        "w": 6,
+        "h": 5
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "—",
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(last_over_time(codex_local_weekly_samples[24h]) and ((timestamp(codex_local_weekly_samples) == scalar(max(last_over_time(codex_local_export_seconds[24h])))) or (last_over_time(timestamp(codex_local_weekly_samples)[24h:2m]) == scalar(max(last_over_time(codex_local_export_seconds[24h]))))))",
+          "legendFormat": "{{stage}}",
+          "instant": true,
+          "range": false,
+          "editorMode": "code"
+        }
+      ]
+    },
+    {
+      "id": 21,
+      "title": "百分點／百萬 tokens",
+      "description": "所有代理與模型，分母為零或無法對齊時留空。",
+      "type": "stat",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {
+        "x": 6,
+        "y": 35,
+        "w": 6,
+        "h": 5
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "—",
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(last_over_time(codex_local_weekly_per_million[24h]) and ((timestamp(codex_local_weekly_per_million) == scalar(max(last_over_time(codex_local_export_seconds[24h])))) or (last_over_time(timestamp(codex_local_weekly_per_million)[24h:2m]) == scalar(max(last_over_time(codex_local_export_seconds[24h]))))))",
+          "legendFormat": "{{stage}}",
+          "instant": true,
+          "range": false,
+          "editorMode": "code"
+        }
+      ]
+    },
+    {
+      "id": 22,
+      "title": "百分點／百筆",
+      "description": "所有代理與模型，分母為零或無法對齊時留空。",
+      "type": "stat",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {
+        "x": 12,
+        "y": 35,
+        "w": 6,
+        "h": 5
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "—",
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(last_over_time(codex_local_weekly_per_100[24h]) and ((timestamp(codex_local_weekly_per_100) == scalar(max(last_over_time(codex_local_export_seconds[24h])))) or (last_over_time(timestamp(codex_local_weekly_per_100)[24h:2m]) == scalar(max(last_over_time(codex_local_export_seconds[24h]))))))",
+          "legendFormat": "{{stage}}",
+          "instant": true,
+          "range": false,
+          "editorMode": "code"
+        }
+      ]
+    },
+    {
+      "id": 23,
+      "title": "tokens／百分點",
+      "description": "所有代理與模型，分母為零或無法對齊時留空。",
+      "type": "stat",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {
+        "x": 18,
+        "y": 35,
+        "w": 6,
+        "h": 5
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "—",
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(last_over_time(codex_local_weekly_tokens_per_point[24h]) and ((timestamp(codex_local_weekly_tokens_per_point) == scalar(max(last_over_time(codex_local_export_seconds[24h])))) or (last_over_time(timestamp(codex_local_weekly_tokens_per_point)[24h:2m]) == scalar(max(last_over_time(codex_local_export_seconds[24h]))))))",
+          "legendFormat": "{{stage}}",
+          "instant": true,
+          "range": false,
+          "editorMode": "code"
+        }
+      ]
+    },
+    {
+      "id": 24,
+      "title": "對齊消耗（百分點）",
+      "description": "所有代理與模型，分母為零或無法對齊時留空。",
+      "type": "stat",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {
+        "x": 0,
+        "y": 40,
+        "w": 6,
+        "h": 5
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "—",
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(last_over_time(codex_local_weekly_aligned_points[24h]) and ((timestamp(codex_local_weekly_aligned_points) == scalar(max(last_over_time(codex_local_export_seconds[24h])))) or (last_over_time(timestamp(codex_local_weekly_aligned_points)[24h:2m]) == scalar(max(last_over_time(codex_local_export_seconds[24h]))))))",
+          "legendFormat": "{{stage}}",
+          "instant": true,
+          "range": false,
+          "editorMode": "code"
+        }
+      ]
+    },
+    {
+      "id": 25,
+      "title": "週窗口重置次數",
+      "description": "所有代理與模型，分母為零或無法對齊時留空。",
+      "type": "stat",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {
+        "x": 6,
+        "y": 40,
+        "w": 6,
+        "h": 5
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "—",
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(last_over_time(codex_local_weekly_resets[24h]) and ((timestamp(codex_local_weekly_resets) == scalar(max(last_over_time(codex_local_export_seconds[24h])))) or (last_over_time(timestamp(codex_local_weekly_resets)[24h:2m]) == scalar(max(last_over_time(codex_local_export_seconds[24h]))))))",
+          "legendFormat": "{{stage}}",
+          "instant": true,
+          "range": false,
+          "editorMode": "code"
+        }
+      ]
+    },
+    {
+      "id": 26,
+      "title": "中斷區間",
+      "description": "所有代理與模型，分母為零或無法對齊時留空。",
+      "type": "stat",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {
+        "x": 12,
+        "y": 40,
+        "w": 6,
+        "h": 5
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "—",
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(last_over_time(codex_local_weekly_gaps[24h]) and ((timestamp(codex_local_weekly_gaps) == scalar(max(last_over_time(codex_local_export_seconds[24h])))) or (last_over_time(timestamp(codex_local_weekly_gaps)[24h:2m]) == scalar(max(last_over_time(codex_local_export_seconds[24h]))))))",
+          "legendFormat": "{{stage}}",
+          "instant": true,
+          "range": false,
+          "editorMode": "code"
+        }
+      ]
+    },
+    {
+      "id": 27,
+      "title": "排除回應數",
+      "description": "所有代理與模型，分母為零或無法對齊時留空。",
+      "type": "stat",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {
+        "x": 18,
+        "y": 40,
+        "w": 6,
+        "h": 5
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "—",
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(last_over_time(codex_local_weekly_excluded[24h]) and ((timestamp(codex_local_weekly_excluded) == scalar(max(last_over_time(codex_local_export_seconds[24h])))) or (last_over_time(timestamp(codex_local_weekly_excluded)[24h:2m]) == scalar(max(last_over_time(codex_local_export_seconds[24h]))))))",
+          "legendFormat": "{{stage}}",
+          "instant": true,
+          "range": false,
+          "editorMode": "code"
+        }
+      ]
+    }
+  ]
+}

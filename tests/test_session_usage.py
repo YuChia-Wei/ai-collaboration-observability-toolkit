@@ -228,6 +228,35 @@ class SessionUsageTests(unittest.TestCase):
         self.assertEqual(child["tokens"]["input_tokens"], 2000)
         self.assertEqual(Decimal(combined["summary"]["estimated_credits"]), Decimal("0.77275"))
 
+    def test_child_header_survives_inherited_parent_transcript_and_archive(self) -> None:
+        parent, child = self.fixture(), self.fixture("subagent")
+        for row in (parent[6], child[6]):
+            row["payload"]["rate_limits"] = {"plan_type": "plus", "secondary": {
+                "window_minutes": 10080, "used_percent": 10, "resets_at": 1791000000}}
+        child[5]["timestamp"] = "2026-10-02T00:01:04Z"
+        child[6]["timestamp"] = "2026-10-02T00:01:05Z"
+        nested = [child[0], *parent, *child[2:]]
+        self.write_source(parent, "parent.jsonl")
+        self.write_source(nested, "child.jsonl")
+        archive = self.work / "archive"
+        archive.mkdir()
+        (archive / "moved.jsonl").write_text("".join(json.dumps(row) + "\n" for row in nested))
+        result = self.collect(session_id=PRIMARY_ID, include_subagents=True, include_account_usage=True)
+        self.assertEqual(result["summary"]["response_count"], 3)
+        own = self.collect(session_id=CHILD_ID, include_account_usage=True)
+        self.assertEqual(own["summary"]["tokens"]["total_tokens"], 2200)
+        self.assertEqual(own["responses"][0]["agent_role"], "subagent")
+        self.assertEqual(len(own["usage_metrics"]["account_snapshots"]), 1)
+        self.assertEqual(own["usage_metrics"]["diagnostics"]["inherited_snapshot_records_ignored"], 1)
+        combined = self.collect(additional_roots=[archive], include_account_usage=True)
+        self.assertEqual(combined["summary"], result["summary"])
+        self.assertEqual(combined["diagnostics"]["duplicate_response_records"], 1)
+        self.assertEqual(combined["diagnostics"]["inherited_metadata_records"], 2)
+        merged = session_usage.merge_reports(
+            [self.export(own, "child.json"), self.export(combined, "all.json")], KEY)
+        self.assertEqual(merged["summary"], result["summary"])
+        self.assertEqual(len(merged["usage_metrics"]["account_snapshots"]), 2)
+
     def test_fork_origin_does_not_imply_subagent_ancestry(self) -> None:
         self.write_source(self.fixture(), "primary.jsonl")
         fork = self.fixture("subagent")
@@ -239,6 +268,131 @@ class SessionUsageTests(unittest.TestCase):
         report = self.collect(session_id=PRIMARY_ID, include_subagents=True)
         self.assertEqual(report["summary"]["session_count"], 1)
         self.assertEqual(report["summary"]["response_count"], 2)
+
+    def test_checkpoint_offset_gaps_and_hidden_mismatch_never_change_deltas(self) -> None:
+        rows = self.fixture()
+        def shift(row, amount):
+            for field in ("input_tokens", "total_tokens"):
+                row["payload"]["thread_token_usage"][field] += amount
+        for i in (5, 11):
+            shift(rows[i], 400)
+        shifted = self.collect(rows)
+        self.assertEqual(shifted["diagnostics"]["checkpoint_offset_threads"], 1)
+        self.assertFalse(shifted["summary"]["metadata_complete"])
+        self.assertEqual(shifted["diagnostics"]["checkpoint_mismatch_threads"], 0)
+        shift(rows[11], -400)
+        mismatch = self.collect(rows)
+        self.assertEqual(mismatch["diagnostics"]["checkpoint_mismatch_threads"], 1)
+        del rows[5]["payload"]["thread_token_usage"]
+        gap = self.collect(rows)
+        self.assertEqual(gap["diagnostics"]["missing_checkpoint_records"], 1)
+        for report in (shifted, mismatch, gap):
+            self.assertEqual(report["diagnostics"]["unverified_thread_totals"], 1)
+            self.assertEqual(report["summary"]["tokens"]["total_tokens"], 13100)
+
+    def test_repeated_header_and_checkpoint_conflicts_fail_closed(self) -> None:
+        rows = self.first_turn_rows()
+        self.assertEqual(self.collect([rows[0], *rows])["summary"]["response_count"], 1)
+        bad = copy.deepcopy(rows[0])
+        bad["payload"]["parent_thread_id"] = CHILD_ID
+        with self.assertRaisesRegex(session_usage.ReportError, "conflicting_session_metadata"):
+            self.collect([*rows, bad])
+        duplicate = copy.deepcopy(rows[5])
+        duplicate["payload"]["thread_token_usage"]["cached_input_tokens"] += 1
+        with self.assertRaisesRegex(session_usage.ReportError, "conflicting_response_checkpoints"):
+            self.collect([*rows, duplicate])
+
+    def test_future_timestamp_context_and_settings_are_not_used(self) -> None:
+        rows = self.fixture()
+        rows[1]["timestamp"] = rows[3]["timestamp"] = rows[6]["timestamp"]
+        first, second = self.responses(self.collect(rows))
+        self.assertEqual(first["configured_model_id"], "unmapped")
+        self.assertEqual(first["configured_service_tier"], "unknown")
+        self.assertEqual(second["configured_service_tier"], "fast")
+
+    def test_only_applied_owner_settings_can_supply_missing_turn_configuration(self) -> None:
+        rows = [r for r in self.first_turn_rows() if r["type"] != "turn_context"]
+        rows[1]["payload"]["thread_settings"].update(model="gpt-8-mini", reasoning_effort="low")
+        later = copy.deepcopy(rows[1])
+        later["payload"]["thread_settings"].update(model="gpt-9-mini", reasoning_effort="high")
+        rows.append(later)
+        report = self.collect(rows)
+        response = report["responses"][0]
+        self.assertEqual(response["configured_model_id"], "gpt-8-mini")
+        self.assertEqual(response["reasoning_effort"], "low")
+        self.assertEqual(response["operation_basis"], "thread_settings")
+        self.assertFalse(report["summary"]["metadata_complete"])
+        self.assertEqual(report["diagnostics"]["missing_context_records"], 1)
+        merged = session_usage.merge_reports([self.export(report, "settings.json")], KEY)
+        self.assertEqual(merged["responses"], report["responses"])
+        rows[1]["payload"]["thread_id"] = CHILD_ID
+        self.assertEqual(self.collect(rows)["responses"][0]["configured_model_id"], "unmapped")
+
+    def test_distinct_contexts_in_one_turn_and_foreign_limits(self) -> None:
+        rows = self.first_turn_rows()
+        context = copy.deepcopy(rows[3])
+        context["payload"].update(model="gpt-9-mini", effort="low", service_tier="fast")
+        later = self.fixture()[11]
+        later["payload"]["turn_id"] = rows[5]["payload"]["turn_id"]
+        rows[6]["payload"]["rate_limits"] = {"limit_id": "unrelated", "plan_type": "plus"}
+        report = self.collect([*rows, context, later], include_account_usage=True)
+        first, second = self.responses(report)
+        self.assertEqual(first["configured_service_tier"], "standard")
+        self.assertEqual(second["configured_service_tier"], "fast")
+        self.assertEqual(second["configured_model_id"], "gpt-9-mini")
+        self.assertEqual(second["reasoning_effort"], "low")
+        self.assertEqual(report["usage_metrics"]["account_snapshots"], [])
+        self.assertEqual(report["usage_metrics"]["diagnostics"]["invalid_snapshot_records"], 1)
+
+    def test_synthetic_team_example_reproduces_from_signed_input(self) -> None:
+        from scripts import session_insights, session_insights_report
+        card = session_usage.load_rate_card(
+            ROOT / "config/session-usage/archives/openai-codex-credits-2026-12-12.json")
+        report = session_usage.collect_report(ROOT / "fixtures/session-insights", KEY, rate_card=card,
+                                              include_account_usage=True)
+        self.assert_report(report)
+        verified = session_usage.merge_reports([self.export(report, "comparison.json")], KEY, rate_card=card)
+        at = session_insights.local_time
+        analysis = session_insights.analyze(verified, at("2026-10-09"), at("2026-10-11"), at("2026-10-10"))
+        expected = (ROOT / "examples/session-insights.zh-TW.md").read_text(encoding="utf8")
+        self.assertEqual(session_insights_report.render(analysis).strip(), expected.split("\n", 2)[2].strip())
+
+    def test_signed_reset_example_is_idempotent_and_excludes_gap_tokens(self) -> None:
+        from scripts import session_insights, session_insights_report
+        card = session_usage.load_rate_card(
+            ROOT / "config/session-usage/archives/openai-codex-credits-2026-12-12.json")
+        report = session_usage.collect_report(ROOT / "fixtures/session-resets", KEY, rate_card=card,
+                                              include_account_usage=True)
+        self.assert_report(report)
+        path = self.export(report, "resets.json")
+        verified = session_usage.merge_reports([path, path], KEY, rate_card=card)
+        at = session_insights.local_time
+        analysis = session_insights.analyze(verified, at("2026-10-09"), at("2026-10-11"))
+        self.assertEqual(analysis["totals"]["total_tokens"], 4000)
+        self.assertEqual(analysis["selected_week"]["matched"]["total_tokens"], 2000)
+        self.assertEqual(analysis["selected_week"]["resets"], 1)
+        self.assertEqual(analysis["selected_week"]["points"], 48)
+        expected = (ROOT / "examples/session-resets.zh-TW.md").read_text(encoding="utf8")
+        self.assertEqual(session_insights_report.render(analysis).strip(), expected.split("\n", 2)[2].strip())
+
+    def test_insights_cli_requires_single_signed_all_session_report(self) -> None:
+        args = ["session-insights", "--key-file", str(self.cli_key()),
+                "--start", "2026-10-01", "--end", "2026-10-02",
+                "--output", str(self.work / "review.md"), "--report"]
+        report = self.collect(self.fixture())
+        path = self.export(report, "all.json")
+        result = self.run_cli(*args, str(path))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        md = (self.work / "review.md").read_text(encoding="utf-8")
+        self.assertIn("13,100", md)
+        self.assertNotIn(report["responses"][0]["response_key"], md)
+        self.assertNotIn(report["sessions"][0]["session_key"], md)
+        filtered = self.collect(session_id=PRIMARY_ID)
+        merged = session_usage.merge_reports([path], KEY)
+        for invalid in (filtered, merged, dict(report, signature="0" * 64)):
+            result = self.run_cli(*args, str(self.export(invalid, "invalid.json")))
+            self.assertNotEqual(result.returncode, 0)
+        self.assertEqual((self.work / "review.md").read_text(encoding="utf-8"), md)
 
     def test_native_usage_ancestry_includes_transitive_subagents_without_parent_metadata(self) -> None:
         self.write_source(self.fixture(), "primary.jsonl")

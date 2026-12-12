@@ -197,6 +197,13 @@ class AccountUsageNormalizerTests(unittest.TestCase):
         self.assertEqual(set(normalized), {"observed_at", "plan_type", "credits", "primary", "secondary", "ordinary_usage_allowed"})
         self.assert_private_removed(normalized)
 
+    def test_provider_reset_summary_excludes_voucher_details(self) -> None:
+        raw = provider_rates()
+        raw["rateLimitResetCredits"] = {"availableCount": 0, "credits": [{"id": "PRIVATE_DETAIL"}]}
+        row = usage.normalize_rate_limits(raw, OBSERVED_AT)
+        self.assertEqual(row["available_resets"], 0)
+        self.assertNotIn("PRIVATE_DETAIL", json.dumps(row))
+
     def test_provider_snapshot_ordinary_usage_flag_is_authoritative(self) -> None:
         raw = provider_rates()
         raw["ordinaryUsageAllowed"] = False

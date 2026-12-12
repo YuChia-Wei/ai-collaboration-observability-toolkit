@@ -258,6 +258,7 @@ class RepositoryTests(unittest.TestCase):
             [
                 'metric.name == "ai_agent.observed.user_prompt.bytes"',
                 'metric.name == "ai_agent.observed.mcp_tool_response.bytes"',
+                'IsMatch(metric.name, "^codex[._]local[._]")',
             ],
         )
         processors = corporate["service"]["pipelines"]["metrics"]["processors"]

@@ -36,6 +36,8 @@ DIAGNOSTIC_FIELDS = (
     "unsupported_sessions", "missing_context_records", "unknown_model_records",
     "unknown_effort_records", "unknown_tier_records", "routing_ambiguous_records",
     "invalid_session_metadata", "orphan_parent_sessions", "unverified_thread_totals",
+    "inherited_metadata_records", "missing_checkpoint_records",
+    "checkpoint_offset_threads", "checkpoint_mismatch_threads",
 )
 
 
@@ -281,7 +283,8 @@ def _price(response: dict[str, Any], card: dict[str, Any]) -> None:
 def _scan(path: Path, diagnostics: dict[str, int], *, include_account_usage: bool = False) -> tuple[dict[str, Any] | None, list[dict[str, Any]], bool]:
     """Retain only approved metadata, never complete input payloads."""
     events: list[dict[str, Any]] = []
-    meta = None
+    headers: dict[str, dict] = {}
+    active = None
     partial = False
     try:
         if path.is_symlink():
@@ -313,25 +316,42 @@ def _scan(path: Path, diagnostics: dict[str, int], *, include_account_usage: boo
                         diagnostics["invalid_session_metadata"] += 1
                         partial = True
                         continue
-                    meta = {"id": identity,
-                            "parent": _identity(payload.get("parent_thread_id")) or _identity(spawn.get("parent_thread_id")),
-                            "role": "subagent" if isinstance(subagent, dict) else "primary"}
+                    direct = _identity(payload.get("parent_thread_id"))
+                    spawned = _identity(spawn.get("parent_thread_id"))
+                    header = {"id": identity, "parent": direct or spawned,
+                              "role": "subagent" if isinstance(subagent, dict) or direct else "primary",
+                              "fork": _identity(payload.get("forked_from_id"))}
+                    if ((direct and spawned and direct != spawned) or header["parent"] == identity
+                            or (identity in headers and headers[identity] != header)):
+                        raise ReportError("conflicting_session_metadata")
+                    headers[identity] = header
+                    if active != identity:
+                        events.append({"kind": "header"})
+                    active = identity
                 elif (include_account_usage and kind == "event_msg"
                       and payload.get("type") == "token_count" and payload.get("rate_limits") is not None):
                     from scripts.codex_account_usage import normalize_rate_limits
                     timestamp = _timestamp(record.get("timestamp"))
-                    snapshot = normalize_rate_limits(payload["rate_limits"], timestamp) if timestamp else None
-                    events.append({"kind": "account_snapshot", "owner": meta["id"] if meta else None,
+                    limits = payload["rate_limits"]
+                    codex = isinstance(limits, dict) and all(
+                        limits.get(field) in (None, "codex") for field in ("limit_id", "limitId"))
+                    snapshot = normalize_rate_limits(limits, timestamp) if timestamp and codex else None
+                    events.append({"kind": "account_snapshot", "owner": _identity(payload.get("thread_id")) or active,
                                    "snapshot": snapshot})
                 elif kind == "turn_context":
                     mode = payload.get("collaboration_mode")
                     settings = mode.get("settings") if isinstance(mode, dict) else None
                     settings = settings if isinstance(settings, dict) else {}
                     events.append({"kind": kind, "turn": _identity(payload.get("turn_id")),
+                                   "timestamp": _timestamp(record.get("timestamp")),
+                                   "thread": _identity(payload.get("thread_id")),
+                                   "tier": _tier(payload.get("service_tier", settings.get("service_tier"))),
                                    "model": normalize_model(payload.get("model", settings.get("model"))),
                                    "reviewer": payload.get("model", settings.get("model")) == "codex-auto-review",
-                                   "effort": _effort(payload.get("effort", settings.get("reasoning_effort")))})
+                                   "effort": _effort(payload.get("effort", payload.get(
+                                       "reasoning_effort", settings.get("reasoning_effort"))))})
                 elif kind == "token_usage_record":
+                    active = _identity(payload.get("thread_id"))
                     events.append({"kind": kind,
                                    **{name: _identity(payload.get(name)) for name in
                                       ("thread_id", "turn_id", "session_id", "response_id")},
@@ -339,9 +359,13 @@ def _scan(path: Path, diagnostics: dict[str, int], *, include_account_usage: boo
                                    "tokens": _tokens(payload.get("usage")),
                                    "thread_total": _tokens(payload.get("thread_token_usage"))})
                 elif kind == "event_msg" and payload.get("type") == "thread_settings_applied":
+                    active = _identity(payload.get("thread_id"))
                     settings = payload.get("thread_settings")
                     settings = settings if isinstance(settings, dict) else {}
-                    events.append({"kind": "settings", "thread": _identity(payload.get("thread_id")),
+                    events.append({"kind": "settings", "thread": active,
+                                   "timestamp": _timestamp(record.get("timestamp")),
+                                   "model": normalize_model(settings.get("model")),
+                                   "effort": _effort(settings.get("reasoning_effort", settings.get("effort"))),
                                    "tier": _tier(settings.get("service_tier"))})
                 elif kind == "event_msg" and payload.get("type") == "task_started":
                     events.append({"kind": "start", "turn": _identity(payload.get("turn_id"))})
@@ -352,8 +376,19 @@ def _scan(path: Path, diagnostics: dict[str, int], *, include_account_usage: boo
                                    "turn": _identity(params.get("turnId"))})
     except (OSError, UnicodeError):
         raise ReportError("source_read_failed") from None
-    if meta is None:
+    if not headers:
         diagnostics["invalid_session_metadata"] += 1
+        return None, [], True
+    # A spawned rollout starts with its own header, then can replay a whole
+    # ancestor transcript. Older forks can instead prepend the old header.
+    meta = next(iter(headers.values()))
+    if len(headers) > 1:
+        diagnostics["inherited_metadata_records"] += len(headers) - 1
+        if meta["role"] == "primary" and not meta["fork"]:
+            owners = {e["thread_id"] for e in events if e["kind"] == "token_usage_record"} & headers.keys()
+            if len(owners) != 1:
+                raise ReportError("ambiguous_session_metadata")
+            meta = headers[owners.pop()]
     return meta, events, partial
 
 
@@ -363,6 +398,31 @@ def _total(records: Iterable[dict[str, Any]]) -> dict[str, int]:
         for name in TOKEN_FIELDS:
             result[name] += record["tokens"][name]
     return result
+
+
+def _verify_checkpoints(rows: list[dict], checkpoints: dict, diagnostics: dict) -> bool:
+    """Compare every cumulative vector with the unique prefix, never bill its baseline."""
+    running = dict.fromkeys(TOKEN_FIELDS, 0)
+    baseline = None
+    missing = 0
+    mismatch = False
+    for row in sorted(rows, key=lambda r: (r["timestamp"], (checkpoints[r["response_key"]] or {}).get("total_tokens", -1))):
+        for field in TOKEN_FIELDS:
+            running[field] += row["tokens"][field]
+        current = checkpoints[row["response_key"]]
+        if current is None:
+            missing += 1
+            continue
+        offset = {field: current[field] - running[field] for field in TOKEN_FIELDS}
+        if baseline is None:
+            baseline = offset
+        if offset != baseline or _tokens(offset) is None:
+            mismatch = True
+    shifted = bool(baseline and _tokens(baseline) and any(baseline.values()))
+    diagnostics["missing_checkpoint_records"] += missing
+    diagnostics["checkpoint_offset_threads"] += int(shifted)
+    diagnostics["checkpoint_mismatch_threads"] += int(mismatch)
+    return not (missing or mismatch or shifted)
 
 
 def _credits(records: Iterable[dict[str, Any]]) -> str | None:
@@ -451,21 +511,29 @@ def _assemble_report(responses: list[dict[str, Any]], descriptors: list[dict[str
 
 
 def collect_report(source_root: Path, key: bytes, *, session_id: str | None = None,
+                   additional_roots: Iterable[Path] = (),
                    include_subagents: bool = False, rate_card: dict[str, Any] | None = None,
                    include_account_usage: bool = False, official_usage: bool = False,
-                   codex_bin: str | None = None, official_timeout: float = 20.0) -> dict[str, Any]:
+                   codex_bin: str | None = None, official_timeout: float = 20.0,
+                   changed_files: Iterable[Path] | None = None) -> dict[str, Any]:
     _key_id(key)
     card = _validate_card(rate_card) if rate_card is not None else load_rate_card()
-    if not source_root.is_dir() or source_root.is_symlink():
+    roots = [source_root, *additional_roots]
+    if any(not root.is_dir() or root.is_symlink() for root in roots):
         raise ReportError("invalid_source_root")
-    paths = sorted(source_root.rglob("*.jsonl"))
+    paths = sorted({path for root in roots for path in root.rglob("*.jsonl")}
+                   if changed_files is None else set(changed_files))
+    if changed_files is not None and any(
+            path.suffix != ".jsonl" or not any(path.resolve().is_relative_to(root.resolve()) for root in roots)
+            for path in paths):
+        raise ReportError("invalid_source_file")
     if not paths:
         raise ReportError("no_rollout_files")
     diagnostics = dict.fromkeys(DIAGNOSTIC_FIELDS, 0)
     metadata: dict[str, dict[str, Any]] = {}
     candidates: list[dict[str, Any]] = []
     routed: set[tuple[str, str]] = set()
-    thread_totals: dict[str, tuple[str, dict[str, int]]] = {}
+    checkpoints: dict[str, dict | None] = {}
     include_account_usage = include_account_usage or official_usage
     account_events: list[dict[str, Any]] = []
     for path in paths:
@@ -481,24 +549,31 @@ def collect_report(source_root: Path, key: bytes, *, session_id: str | None = No
         if existing and existing["status"] == "partial":
             descriptor["status"] = "partial"
         metadata[owner] = descriptor
-        current_tier = "unknown"
+        settings = None
         turns: dict[str, dict[str, Any]] = {}
-        turn_tiers: dict[str, str] = {}
+        turn_settings: dict[str, dict | None] = {}
         for event in events:
             kind = event["kind"]
-            if kind == "account_snapshot":
+            if kind == "header":
+                turns.clear()
+                turn_settings.clear()
+            elif kind == "account_snapshot":
                 account_events.append({**event, "file_owner": owner})
             elif kind == "settings" and event["thread"] == owner:
-                current_tier = event["tier"]
+                settings = event
             elif kind == "start" and event["turn"]:
-                turn_tiers[event["turn"]] = current_tier
-            elif kind == "turn_context" and event["turn"]:
+                turn_settings[event["turn"]] = settings
+            elif kind == "turn_context" and event["turn"] and event["thread"] in (None, owner):
                 turns[event["turn"]] = event
-                turn_tiers.setdefault(event["turn"], current_tier)
-            elif kind == "reroute" and event["thread"] and event["turn"]:
+                turn_settings.setdefault(event["turn"], settings)
+            elif kind == "reroute" and event["thread"] == owner and event["turn"]:
                 routed.add((event["thread"], event["turn"]))
             elif kind == "token_usage_record":
                 if event["thread_id"] and event["thread_id"] != owner:
+                    # Replayed ancestor turns must not configure an owned response
+                    # even when a source reuses the same turn id.
+                    turns.pop(event["turn_id"], None)
+                    turn_settings.pop(event["turn_id"], None)
                     diagnostics["inherited_usage_records_ignored"] += 1
                     continue
                 if (not all(event[field] for field in ("thread_id", "turn_id", "session_id", "response_id", "timestamp"))
@@ -507,8 +582,20 @@ def collect_report(source_root: Path, key: bytes, *, session_id: str | None = No
                     metadata[owner]["status"] = "partial"
                     continue
                 context = turns.get(event["turn_id"])
-                tier = turn_tiers.get(event["turn_id"], "unknown")
-                role = "approval_reviewer" if context and context["reviewer"] else meta["role"]
+                if context and context["timestamp"] and context["timestamp"] > event["timestamp"]:
+                    context = None
+                applied = turn_settings.get(event["turn_id"], settings)
+                if applied and applied["timestamp"] and applied["timestamp"] > event["timestamp"]:
+                    applied = None
+                tier = applied["tier"] if applied else "unknown"
+                if context and context["tier"] != "unknown":
+                    tier = context["tier"]
+                # Never use a default to override a turn's unknown model or to
+                # infer that an approval review took place.
+                evidence = context or applied or {}
+                model = evidence.get("model", "unmapped")
+                reviewer = context and context["reviewer"]
+                role = "approval_reviewer" if reviewer else meta["role"]
                 response = {
                     "session_key": _pseudonym(key, "session", owner),
                     "root_session_key": _pseudonym(key, "session", event["session_id"]),
@@ -516,10 +603,9 @@ def collect_report(source_root: Path, key: bytes, *, session_id: str | None = No
                     "turn_key": _pseudonym(key, "turn", owner, event["turn_id"]),
                     "response_key": _pseudonym(key, "response", owner, event["response_id"]),
                     "agent_role": role, "timestamp": event["timestamp"],
-                    "configured_model_id": context["model"] if context else "unmapped",
-                    "actual_model_id": "unmapped", "model_id": context["model"] if context else "unmapped",
-                    "model_basis": "configured" if context and context["model"] != "unmapped" else "unknown",
-                    "reasoning_effort": context["effort"] if context else "unknown",
+                    "configured_model_id": model, "actual_model_id": "unmapped", "model_id": model,
+                    "model_basis": "configured" if model != "unmapped" else "unknown",
+                    "reasoning_effort": evidence.get("effort", "unknown"),
                     "configured_service_tier": tier,
                     "tier_basis": "configured" if tier != "unknown" else "standard_assumption",
                     "tokens": event["tokens"],
@@ -527,12 +613,19 @@ def collect_report(source_root: Path, key: bytes, *, session_id: str | None = No
                     "_missing_context": context is None,
                 }
                 if "operation_policy" in card:
-                    response["operation"] = "approval_auto_review" if context and context["reviewer"] else "model_response" if context else "unknown"
-                    response["operation_basis"] = "codex_auto_review_signal" if context and context["reviewer"] else "turn_context" if context else "missing_context"
+                    if reviewer:
+                        response.update(operation="approval_auto_review", operation_basis="codex_auto_review_signal")
+                    elif context or model != "unmapped":
+                        response.update(operation="model_response",
+                                        operation_basis="turn_context" if context else "thread_settings")
+                    else:
+                        response.update(operation="unknown", operation_basis="missing_context")
                 candidates.append(response)
                 total = event["thread_total"]
-                if total is not None and (owner not in thread_totals or event["timestamp"] >= thread_totals[owner][0]):
-                    thread_totals[owner] = (event["timestamp"], total)
+                previous_total = checkpoints.get(response["response_key"])
+                if total is not None and previous_total is not None and total != previous_total:
+                    raise ReportError("conflicting_response_checkpoints")
+                checkpoints[response["response_key"]] = total or previous_total
     if session_id is not None and session_id not in metadata:
         raise ReportError("session_not_found")
     selected = set(metadata) if session_id is None else {session_id}
@@ -581,7 +674,9 @@ def collect_report(source_root: Path, key: bytes, *, session_id: str | None = No
         if meta["parent"] and meta["parent"] not in metadata:
             diagnostics["orphan_parent_sessions"] += 1
             meta["status"] = "partial"
-        if rows and (owner not in thread_totals or _total(rows) != thread_totals[owner][1]):
+        if any(row.get("operation_basis") == "thread_settings" for row in rows):
+            meta["status"] = "partial"
+        if rows and not _verify_checkpoints(rows, checkpoints, diagnostics):
             diagnostics["unverified_thread_totals"] += 1
             meta["status"] = "partial"
         descriptors.append({"session_key": session_key,
@@ -612,6 +707,11 @@ def write_report(report: dict[str, Any], path: Path | None, *, format: str = "js
     if format not in ("json", "csv"):
         raise ReportError("invalid_report_format")
     rendered = json.dumps(report, indent=2, ensure_ascii=True, allow_nan=False) + "\n" if format == "json" else render_csv(report)
+    write_text(rendered, path)
+    return rendered
+
+
+def write_text(rendered: str, path: Path | None) -> None:
     if path is not None:
         # Atomic replacement; partial output never masquerades as a valid signed report.
         temporary = path.with_name(path.name + "." + secrets.token_hex(8) + ".tmp")
@@ -627,4 +727,3 @@ def write_report(report: dict[str, Any], path: Path | None, *, format: str = "js
                 temporary.unlink(missing_ok=True)
             except OSError:
                 pass
-    return rendered

@@ -1,5 +1,12 @@
 # Google Antigravity integration
 
+Hook modelName and Status Line model.id or display_name are normalized before
+export. Gemini 4 Neon, Carbon, Hydrogen and Argon use bounded family and effort
+values. Claude Opus and Sonnet version and thinking suffixes map to the Claude
+family with version. Orchestrator is a routing choice. Unknown strings collapse
+to unknown. For cumulative headless results and independent quota observations
+see [local history](MULTI-TOOL-HISTORY.zh-TW.md).
+
 ## Canonical contract in 0.1.3
 
 The exporter emits ai_agent.provider=google,

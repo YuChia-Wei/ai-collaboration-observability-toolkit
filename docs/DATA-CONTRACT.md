@@ -102,7 +102,15 @@ Local response usage comes only from native top-level `token_usage_record.payloa
 cumulative token counts are ignored and unsupported formats remain partial/null.
 Native thread checkpoints are reconciliation-only; missing/mismatched totals
 produce partial coverage instead of a fabricated fallback.
-Model and effort are configured evidence. `actual_model_id=unmapped` is kept
+Optional signed diagnostic counters distinguish `inherited_metadata_records`,
+`missing_checkpoint_records`, `checkpoint_offset_threads` (nonzero valid
+starting vector) and `checkpoint_mismatch_threads` (invalid or changing
+offset). The latter three contribute to `unverified_thread_totals`, counted
+once per affected physical thread. Older exports can omit the new counters.
+Model and effort are configured evidence. With missing turn context,
+v3 permits `operation_basis=thread_settings` only for a mapped configured
+model in a previously applied owner setting. Coverage remains partial.
+`actual_model_id=unmapped` is kept
 distinct; an explicit reroute makes affected attribution ambiguous/unpriced.
 Configured speed or a documented Standard assumption affects only a public
 credit equivalent, never a claim of actual debit or honored service tier.
@@ -122,10 +130,52 @@ reviewed card, rejecting different card/policy contracts, and deduplicates
 each source independently, without adding estimates across sources or assuming
 provider parent/child rollup scope. Snapshots deduplicate by `observation_key`;
 thread estimates retain their latest observation, including `unavailable`.
+An optional signed `available_resets` integer (0 through 2⁶³ − 1) copies
+only `rateLimitResetCredits.availableCount` or its snake-case equivalent.
+Absent or invalid values stay missing. Detail rows never determine counts.
+Inferred boundaries are derived locally after signature verification. No
+snapshot currently establishes the cause of an actual reset.
 CSV distinguishes local, account-snapshot, official-total, official-group, and
 official-unavailable rows; thread totals and groups must not be summed.
 This contract does not use Enterprise admin
 Cost APIs or establish Enterprise runtime availability.
+
+### Local Codex gauges
+
+The [optional local views](CODEX-INSIGHTS.zh-TW.md) use OTLP HTTP gauges
+under `codex_local_` and service `codex-local-insights`. Core and Evaluation
+accept the existing attribute vocabulary. Corporate drops this family before
+batching. One publication has one timestamp and `export_seconds` watermark.
+Absent fields have no point. Consumers must match the batch before aggregating.
+These are observations and interval totals, never counters for `increase`.
+
+| Gauge suffix | Value and dimensions |
+|---|---|
+| `account_state`, `observed_seconds` | Missing/fresh/stale/conflict/unavailable as 0–4 and latest account Unix seconds |
+| `window_minutes`, `used_percent`, `remaining_percent`, `resets_at`, `exhaustion` | Minutes, percentages and Unix seconds by `type=primary/secondary` |
+| `credits_balance`, `credits_net` | Latest finite balance and same-day observed net change |
+| `daily_weekly`, `daily_balance`, `daily_net` | Last weekly percent, closing balance and net by Taipei day offset `stage=d0…d6` |
+| `start_seconds`, `end_seconds`, `metadata_complete`, `period_mix` | Epoch bounds, full-export completeness (0/1), unknown/single/mixed (0/1/2) by `stage=whole/before/after` |
+| Six token fields and `responses` | Period sums by stage, configured `gen_ai.request.model` if mapped, `type` (effort), `tier` and `agent_role`. At most 128 groups per period |
+| `weekly_samples`, `weekly_status`, `weekly_points`, `weekly_aligned_points`, `weekly_per_million`, `weekly_per_100`, `weekly_tokens_per_point`, `matched_responses`, `matched_total_tokens` | Stage only. Status 0–10 means observed, insufficient samples, conflict, plan change/unknown, missing/ambiguous week, reset without usable spans, expired, decline, no aligned response, insufficient evidence or partial alignment |
+| `weekly_resets`, `weekly_gaps`, `weekly_excluded` | Inferred weekly resets, interrupted edges and excluded responses per comparison stage |
+| `available_resets` | Latest fresh count of available grants. Missing without explicit evidence |
+| `quota_start_seconds`, `quota_end_seconds`, `quota_weekly_resets`, `quota_observed_points` | Selected bounds, inferred weekly transitions and same-plan observed weekly percentage points |
+| `quota_transitions` | Whole-period counts by window transition type, one of scheduled, early, plan_change or insufficient |
+| `quota_event_kind`, `quota_event_before`, `quota_event_after`, `quota_event_batch` | Kind 1–4 in the order above, observation bounds and import epoch seconds by fixed `stage=e0…e7` and `type=weekly/other`. e0 is newest |
+
+Recompute these gauges from the signed input on every run. Never sum
+publications. Only scheduled and early transitions are inferred resets.
+When fewer than two usable weekly observations exist the weekly count is absent.
+Exact reset instants and causes remain unknown. Per-window consumption is
+the net change between the first and last point of each valid span. Only
+spans with matched tokens contribute to the efficiency numerator. Count
+responses in each open-left, closed-right span, excluding gaps. The separate
+v3 `resets()` query measures counter drops only.
+
+The Markdown analysis uses exact decimal balance differences. Prometheus
+uses floating point for display. No model, effort, speed or role label is
+attached to quota or credit changes.
 
 HMAC session/response/observation pseudonyms are prohibited in Prometheus and Loki index
 labels just like raw session IDs. See [session usage](SESSION-USAGE.md) for CLI, rate-card, and
@@ -422,3 +472,21 @@ Core/Evaluation bound Claude `skill.name` to `none`, `code-reviewer`, or `other`
 and MCP server/tool names to `none` or `custom` before canonical copying.
 Corporate removes these attribution dimensions. Unknown skill names become
 `other`; arbitrary MCP names become `custom`, including on native metrics.
+
+## Optional local history v1
+
+See [source formats and acceptance matrix](MULTI-TOOL-HISTORY.zh-TW.md)
+and the [synthetic feed](../fixtures/history/mixed.jsonl). The closed Python
+projection lives in `scripts/history_sources.py`. The typed view in
+`config/history/views.sql` defines the query surface. Only explicit private
+Core and Evaluation installations can select this overlay.
+
+One observation has a source time and a separate first import time. Provider
+owns the tool, vendor identifies the model family, configured and actual carry
+different evidence. Funding and pool remain unknown without explicit support.
+Deduplication keys stay in the private store. No new metric dimensions are
+created. Responses are additive only after cumulative baselines are resolved.
+Activity, point balances, quota boundaries, organization buckets, statements
+and Prometheus reconciliation results have separate semantics. Missing values
+are null. All event filters use half-open intervals. Account ratios use only
+responses after the first and through the last sample of each comparable span.

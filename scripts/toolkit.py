@@ -399,6 +399,8 @@ def static_validate() -> list[str]:
         ROOT / "compose.evaluation.yaml",
         ROOT / "compose.corporate.yaml",
         ROOT / "compose.debug.yaml",
+        ROOT / "compose.insights.yaml",
+        ROOT / "compose.history.yaml",
     ]
     compose_text = "\n".join(
         path.read_text(encoding="utf-8") for path in compose_paths
@@ -414,6 +416,8 @@ def static_validate() -> list[str]:
         "compose.evaluation.yaml": {"phoenix"},
         "compose.corporate.yaml": set(),
         "compose.debug.yaml": {"prometheus", "loki", "tempo"},
+        "compose.insights.yaml": set(),
+        "compose.history.yaml": set(),
     }
     for path in compose_paths:
         document = yaml_load(path) or {}
@@ -423,6 +427,12 @@ def static_validate() -> list[str]:
             if service.get("ports")
         }
         expected_services = expected_published_services[path.name]
+        if path.name == "compose.history.yaml":
+            history = document.get("services", {}).get("history", {})
+            if (history.get("networks") != ["history"]
+                    or document.get("networks", {}).get("history") != {"internal": True}
+                    or any(not mount.endswith(":ro") for mount in history.get("volumes", []))):
+                errors.append("History needs a private network and read-only bind mounts")
         if published_services != expected_services:
             errors.append(
                 f"Compose policy: {path.name} published services must be "
@@ -672,9 +682,10 @@ def static_validate() -> list[str]:
                 if filter_config.get("metric_conditions") != [
                     'metric.name == "ai_agent.observed.user_prompt.bytes"',
                     'metric.name == "ai_agent.observed.mcp_tool_response.bytes"',
+                    'IsMatch(metric.name, "^codex[._]local[._]")',
                 ]:
                     errors.append(
-                        "corporate.yaml opt-in content-size filter must drop the documented metrics"
+                        "corporate.yaml must drop opt-in content sizes and local Codex gauges"
                     )
                 expected_order.insert(-1, filter_name)
             found = (pipelines.get(signal) or {}).get("processors") or []
@@ -1750,7 +1761,7 @@ def send_antigravity_status_fixture(mode: str) -> None:
             text=True,
             timeout=30,
         )
-        if result.returncode != 0 or "AGY Gemini 3.6 Flash" not in result.stdout:
+        if result.returncode != 0 or "AGY gemini-3.6-flash-high" not in result.stdout:
             detail = (result.stderr or result.stdout).strip()
             raise RuntimeError(f"Antigravity status-line fixture failed: {detail}")
     print("SENT: Antigravity status-line fixture")
@@ -2882,6 +2893,29 @@ def validate(mode: str, *, static_only: bool) -> None:
     print("PASS: repository configuration and policy validation")
 
 
+def insights_command(args: argparse.Namespace, key: bytes, card: dict, output: Path | None) -> None:
+    from scripts import session_insights as insights
+    from scripts import session_insights_io, session_insights_report, session_usage, session_usage_exchange
+
+    if output is not None and (output == args.report.resolve() or output.suffix.lower() != ".md"):
+        raise session_usage.ReportError("protected_output_path")
+    if args.collector_port is not None and not args.publish_local:
+        raise session_usage.ReportError("requires_publish_local")
+    report = session_usage_exchange.merge_reports([args.report], key, rate_card=card, local_only=True)
+    data = insights.analyze(report, insights.local_time(args.start), insights.local_time(args.end),
+                            insights.local_time(args.split_at) if args.split_at else None)
+    if args.prometheus_port is not None:
+        for period in data["periods"]:
+            period["prometheus"] = session_insights_io.reconcile(period, args.prometheus_port)
+    rendered = session_insights_report.render(data)
+    if output is None:
+        sys.stdout.buffer.write(rendered.encode("utf-8"))
+    else:
+        session_usage.write_text(rendered, output)
+    if args.publish_local:
+        session_insights_io.publish(data, 4318 if args.collector_port is None else args.collector_port)
+
+
 def session_command(args: argparse.Namespace) -> None:
     """Keep opt-in host metadata access separate from telemetry operations."""
     if str(ROOT) not in sys.path:
@@ -2899,12 +2933,13 @@ def session_command(args: argparse.Namespace) -> None:
         output = args.output.resolve() if args.output is not None else None
         if output in (args.key_file.resolve(), card_path.resolve()):
             raise usage.ReportError("protected_output_path")
+        if args.command == "session-insights":
+            return insights_command(args, key, card, output)
         if args.command == "session-usage":
-            source = args.source_root.resolve()
-            if output is not None and output.is_relative_to(source):
+            if output is not None and any(output.is_relative_to(root.resolve()) for root in args.source_root):
                 raise usage.ReportError("protected_output_path")
             report = usage.collect_report(
-                args.source_root, key, session_id=args.session_id,
+                args.source_root[0], key, additional_roots=args.source_root[1:], session_id=args.session_id,
                 include_subagents=args.include_subagents, rate_card=card,
                 include_account_usage=args.include_account_usage, official_usage=args.official_usage,
                 codex_bin=args.codex_bin, official_timeout=args.official_timeout,
@@ -2992,11 +3027,12 @@ def main() -> int:
     key_parser = sub.add_parser("session-key", help="Create a local company reporting key.")
     key_parser.add_argument("--output", type=Path, required=True)
     session_parser = sub.add_parser("session-usage", help="Report local session usage metadata.")
-    session_parser.add_argument("--source-root", type=Path, required=True)
+    session_parser.add_argument("--source-root", type=Path, action="append", required=True,
+                                help="Explicit rollout root. Repeat to include archives.")
     session_parser.add_argument("--session-id", help="Raw local session selector; never exported.")
     session_parser.add_argument("--include-subagents", action="store_true")
     session_parser.add_argument("--include-account-usage", action="store_true",
-                                help="Include offline credit/quota observations in a signed v2 report.")
+                                help="Include offline credit/quota observations in the signed report.")
     session_parser.add_argument("--official-usage", action="store_true",
                                 help="Opt in to read-only account and thread usage via the installed Codex CLI.")
     session_parser.add_argument("--codex-bin", help="Codex executable for --official-usage.")
@@ -3004,16 +3040,34 @@ def main() -> int:
                                 help="Per official request deadline in seconds (1-60; default 20).")
     merge_parser = sub.add_parser("session-usage-merge", help="Merge signed company JSON reports.")
     merge_parser.add_argument("--reports-root", type=Path, required=True)
+    insights = sub.add_parser("session-insights", help="Compare one signed all-session export in Taipei time.")
+    insights.add_argument("--report", required=True, type=Path)
+    insights.add_argument("--key-file", required=True, type=Path)
+    insights.add_argument("--rate-card", type=Path)
+    insights.add_argument("--start", required=True, help="Inclusive ISO date/time, default UTC+8.")
+    insights.add_argument("--end", required=True, help="Exclusive ISO date/time, default UTC+8.")
+    insights.add_argument("--split-at", help="Optional instant separating before and after.")
+    insights.add_argument("--output", type=Path, help="Aggregate Markdown (.md), default stdout.")
+    insights.add_argument("--prometheus-port", type=int, help="Opt in to local Prometheus v3 comparison.")
+    insights.add_argument("--publish-local", choices=("core", "evaluation"),
+                          help="Send minimized gauges once to the loopback OTLP Collector.")
+    insights.add_argument("--collector-port", type=int, help="Local OTLP HTTP port (default 4318).")
     for command in (session_parser, merge_parser):
         command.add_argument("--key-file", type=Path, required=True)
         command.add_argument("--rate-card", type=Path)
         command.add_argument("--format", choices=["json", "csv"], default="json")
         command.add_argument("--output", type=Path, help="Omit to write only the report to stdout.")
 
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+    from scripts import local_history
+    local_history.register(sub)
     args = parser.parse_args()
     try:
-        if args.command in {"session-key", "session-usage", "session-usage-merge"}:
+        if args.command in {"session-key", "session-usage", "session-usage-merge", "session-insights"}:
             session_command(args)
+        elif args.command == "local-history":
+            local_history.command(args)
         elif args.command == "rate-card":
             if str(ROOT) not in sys.path:
                 sys.path.insert(0, str(ROOT))

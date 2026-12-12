@@ -1,0 +1,13 @@
+{"source":"agy_result","observed":"2026-10-09T12:00:00Z","configured":"Claude Opus 5.5 (Thinking)","pool":"third_party","call":"example","caller":"codex","linked":true,"result":{"num_turns":1,"status":"SUCCESS","duration_seconds":2,"usage":{"input_tokens":80,"cache_read_tokens":15,"output_tokens":20,"thinking_tokens":8,"total_tokens":100}}}
+{"source":"agy_result","observed":"2026-10-09T12:05:00Z","configured":"Gemini 4 Hydrogen (High)","call":"example","result":{"num_turns":2,"status":"SUCCESS","duration_seconds":3,"usage":{"input_tokens":160,"cache_read_tokens":55,"output_tokens":40,"thinking_tokens":18,"total_tokens":200}}}
+{"source":"junie","observed":"2026-10-09T12:10:00Z","call":"other","interface":"cli","status":"success","pool":"included"}
+{"source":"agy_usage","observed":"2026-10-09T12:12:00Z","minutes":300,"unit":"percent","pool":"gemini","remaining":72,"resets_at":"2026-10-09T16:00:00Z"}
+{"source":"agy_usage","observed":"2026-10-09T12:12:00Z","minutes":10080,"unit":"percent","pool":"third_party","remaining":61,"resets_at":"2026-10-13T00:00:00Z"}
+{"source":"jetbrains","observed":"2026-10-09T12:13:00Z","unit":"ai_credits","pool":"included","remaining":4.25,"expires":"2026-11-01T00:00:00Z"}
+{"source":"org_usage","complete":true,"start_time":"2026-10-09T00:00:00Z","end_time":"2026-10-10T00:00:00Z","input_tokens":250,"input_cached_tokens":80,"output_tokens":10,"num_model_requests":4}
+{"source":"org_cost","complete":true,"start_time":"2026-10-09T00:00:00Z","end_time":"2026-10-10T00:00:00Z","category":"token","amount":{"value":"0.012","currency":"usd"}}
+{"source":"org_cost","complete":true,"start_time":"2026-10-09T00:00:00Z","end_time":"2026-10-10T00:00:00Z","category":"non_token","amount":{"value":"0.001","currency":"usd"}}
+{"source":"statement","category":"grant","observed":"2026-10-09T10:00:00Z","expires":"2026-10-30T00:00:00Z","currency":"usd","value":4}
+{"source":"statement","category":"grant_balance","observed":"2026-10-09T11:00:00Z","expires":"2026-10-30T00:00:00Z","currency":"usd","value":3}
+{"source":"statement","category":"applied","observed":"2026-10-09T12:00:00Z","currency":"usd","value":1}
+{"source":"statement","category":"cash","observed":"2026-10-09T13:00:00Z","currency":"usd","value":0}

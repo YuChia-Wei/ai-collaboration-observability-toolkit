@@ -1,0 +1,6 @@
+# Optional local views for Core or Evaluation. No additional services or ports.
+services:
+  grafana:
+    volumes:
+    - ./config/grafana/insights:/var/lib/grafana/local-insights:ro
+    - ./config/grafana/insights-provider.yaml:/etc/grafana/provisioning/dashboards/dashboards.yml:ro

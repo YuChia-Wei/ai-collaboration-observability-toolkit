@@ -110,9 +110,11 @@ def _validate_response(response: dict[str, Any], card: dict[str, Any]) -> None:
         raise usage.ReportError("invalid_response_metadata")
     modern = "operation_policy" in card
     if modern:
-        bases = {"approval_auto_review": "codex_auto_review_signal", "model_response": "turn_context",
-                 "unknown": "missing_context"}
-        if (response["operation_basis"] != bases[response["operation"]]
+        bases = {"approval_auto_review": {"codex_auto_review_signal"},
+                 "model_response": {"turn_context", "thread_settings"}, "unknown": {"missing_context"}}
+        if (response["operation_basis"] not in bases[response["operation"]]
+                or (response["operation_basis"] == "thread_settings" and (
+                    response["configured_model_id"] == "unmapped" or response["model_basis"] == "unknown"))
                 or (response["operation"] == "approval_auto_review" and (
                     response["agent_role"] != "approval_reviewer"
                     or response["configured_model_id"] != "unmapped"
@@ -131,6 +133,7 @@ def _validate_response(response: dict[str, Any], card: dict[str, Any]) -> None:
 
 def merge_reports(
     paths: Iterable[Path], key: bytes, *, rate_card: dict | None = None,
+    local_only: bool = False,
 ) -> dict:
     """Merge authenticated response records, recalculating every aggregate.
 
@@ -165,6 +168,9 @@ def merge_reports(
         signature = hmac.new(key, usage._canonical(unsigned), hashlib.sha256).hexdigest()
         if not hmac.compare_digest(signature, report["signature"]):
             raise usage.ReportError("invalid_report_signature")
+        if local_only and (report_count or report["scope"]["selection"] != "all_sessions"
+                           or not report["scope"]["includes_subagents"]):
+            raise usage.ReportError("requires_single_all_sessions_export")
         if (
             report["rate_card_version"] != expected_version
             or report["rate_card_sha256"] != expected_digest
@@ -228,7 +234,7 @@ def render_csv(report: dict) -> str:
     output = io.StringIO(newline="")
     metric_columns = (
         "record_type", "observed_at", "observation_key", "metric_source", "metric_scope",
-        "plan_type", "has_credits", "unlimited_credits", "credit_balance", "ordinary_usage_allowed",
+        "plan_type", "has_credits", "unlimited_credits", "credit_balance", "ordinary_usage_allowed", "available_resets",
         "primary_used_percent", "primary_window_minutes", "primary_resets_at",
         "secondary_used_percent", "secondary_window_minutes", "secondary_resets_at",
         "official_estimate_status", "official_estimated_credits", "estimated_usage_credits_micros",
@@ -281,6 +287,7 @@ def render_csv(report: dict) -> str:
                    "metric_source": snapshot["source"], "metric_scope": snapshot["scope"],
                    "plan_type": snapshot["plan_type"], "has_credits": credits.get("has_credits"),
                    "unlimited_credits": credits.get("unlimited"), "credit_balance": credits.get("balance"),
+                   "available_resets": snapshot.get("available_resets"),
                    "ordinary_usage_allowed": snapshot["ordinary_usage_allowed"]}
             for period in ("primary", "secondary"):
                 window = snapshot[period] or {}

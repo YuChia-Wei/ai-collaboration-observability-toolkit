@@ -32,8 +32,9 @@ For subsequent reports, reuse the existing key. Protect its file permissions
 using the workstation or company secret-management policy; the command does
 not provision company access controls.
 
-The source directory must be explicit. Archived rollout directories can be
-selected separately. Omitting `--output` prints the sanitized report to stdout;
+The source directory must be explicit. Repeat `--source-root` to include
+archived rollouts in the same ownership and deduplication pass. Response
+timestamps determine days, regardless of file location. Omitting `--output` prints the sanitized report to stdout;
 it never prints the key or copies the source transcript.
 Output cannot overwrite the key file, selected rate card, or source JSONL.
 
@@ -189,6 +190,7 @@ response ledger or its pricing/completeness calculations.
 | `credits` | Nullable `{has_credits, unlimited, balance}`; balance is a decimal string or null |
 | `primary`, `secondary` | Nullable `{used_percent, window_minutes, resets_at}`; reset time is Unix seconds |
 | `ordinary_usage_allowed` | Nullable service-reported eligibility flag |
+| `available_resets` | Optional signed count of reset credits available at observation, independent of any inferred window change or redemption |
 | `thread_estimates[].session_key`, `status` | Selected pseudonymous physical thread; `available` or `unavailable` |
 | `estimate_kind`, `scope` | `provider_estimated_usage`, `thread_scope_unverified` |
 | `estimated_usage_credits_micros`, `estimated_usage_usd_micros` | Exact integer micro-units when returned; missing values remain null |
@@ -258,6 +260,38 @@ provider routing. `actual_model_id` remains `unmapped`; an explicit reroute
 event makes the affected turn's attribution ambiguous and unpriced. Missing
 configuration or an unknown model must remain visible in coverage/status
 fields. Reasoning effort has no separately inferred credit multiplier.
+
+## Physical ownership and local comparisons
+
+A spawned thread's header survives replayed ancestor headers. In a legacy
+multi-header file without spawn or fork evidence the reader requires one
+unambiguous native owner among those headers. Contradictory metadata and
+conflicting duplicate responses or checkpoints reject the export. Account
+snapshots follow the active thread evidence, independently of physical file
+ownership. Explicit unrelated limit IDs are excluded.
+
+Settings apply in stream order. The task captures its starting tier. An
+explicit turn tier takes precedence. Future-dated context or settings cannot
+configure an earlier response. Without turn context, an already applied
+thread model and effort can supply configured evidence. A mapped fallback
+uses `operation_basis=thread_settings` in v3, keeps coverage partial and
+cannot establish auto-review. A later reroute still marks the whole turn
+ambiguous. Each accepted response prefix is compared with the corresponding
+six-field thread checkpoint. A constant positive offset is a possible unseen
+prefix and keeps coverage partial. No offset or checkpoint adds tokens.
+
+Use [session-insights](CODEX-INSIGHTS.zh-TW.md) for a reproducible local
+Markdown comparison and optional loopback-only dashboards. Re-export legacy
+rollouts to pick up ownership corrections. Merge cannot reconstruct a missing
+response from an older signed export.
+
+The comparison reconstructs subscription boundaries from ordered account
+snapshots. Each interruption preserves both observations, durations, used
+percentages, old and new schedules, sources and evidence quality. Causes
+remain unknown. Each comparable span uses its net change, excluding gaps and
+unmatched spans from the efficiency ratio. Cross-midnight changes are visible
+in the selected period without assignment to either day. Prometheus counter
+resets and available reset credits are independent measurements.
 
 ## Credit estimate
 

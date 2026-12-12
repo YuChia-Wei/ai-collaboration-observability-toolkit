@@ -87,6 +87,24 @@ class SessionUsageMetricsTests(unittest.TestCase):
             self.assertNotIn(private, json.dumps(v2))
             self.assertNotIn(private, usage.render_csv(v2))
 
+    def test_only_explicit_grant_count_retained_and_signed(self):
+        record = self.snapshot_record()
+        grant = record["payload"]["rate_limits"]["rate_limit_reset_credits"]
+        grant.update(available_count=3, credits=[{"title": "PRIVATE_TITLE", "status": "redeemed"}])
+        report = self.collect(self.rows + [record], include_account_usage=True)
+        self.assertEqual(report["usage_metrics"]["account_snapshots"][0]["available_resets"], 3)
+        merged = self.merge([report, report])
+        self.assertEqual(merged["usage_metrics"], report["usage_metrics"])
+        exported = usage.render_csv(report)
+        self.assertNotIn("PRIVATE_TITLE", json.dumps(merged) + exported)
+        self.assertNotIn("redeemed", json.dumps(merged) + exported)
+        snapshots = [row for row in csv.DictReader(io.StringIO(exported)) if row["record_type"] == "account_snapshot"]
+        self.assertEqual(snapshots[0]["available_resets"], "3")
+        for invalid in (True, -1, None, "3", 2**63):
+            grant["available_count"] = invalid
+            report = self.collect(self.rows + [record], include_account_usage=True)
+            self.assertNotIn("available_resets", report["usage_metrics"]["account_snapshots"][0])
+
     def test_snapshot_balance_changes_do_not_become_session_cost(self):
         second = self.snapshot_record("2026-10-01T04:00:00.000000Z")
         second["payload"]["rate_limits"]["credits"]["balance"] = "3.45"
