@@ -16,6 +16,7 @@ from jsonschema import Draft202012Validator, FormatChecker
 from jsonschema.exceptions import SchemaError
 
 from scripts import session_usage as usage
+from scripts import session_conversations as conversations
 
 
 SCHEMA_PATH = Path(__file__).resolve().parents[1] / "schemas/session-usage-report.schema.json"
@@ -88,6 +89,8 @@ def _merge_descriptor(current: dict[str, Any], incoming: dict[str, Any]) -> None
         raise usage.ReportError("conflicting_session_metadata")
     if current["status"] != incoming["status"]:
         current["status"] = "partial"
+    current.update(conversations.fields(conversations.combine(conversations.read(current),
+                                                              conversations.read(incoming))))
     for field, choose in (("first_seen", min), ("last_seen", max)):
         values = [value for value in (current.get(field), incoming.get(field)) if value]
         current[field] = choose(

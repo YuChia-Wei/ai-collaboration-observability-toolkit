@@ -98,6 +98,28 @@ becomes non-billable. Official effective date remains unknown, earlier usage
 is not repriced, and actual-model metadata remains unknown. See
 [the pricing review](PRICING-REVIEW-2026-10-07.md).
 
+Session descriptors optionally carry a signed pair, `conversation_kind` and
+`conversation_evidence`. The schema accepts earlier signatures with neither
+field. The reader verifies the original bytes in canonical form before joining
+evidence. Response identity, role, CSV columns, prices and account series stay
+unchanged. Missing evidence is independent of pricing and token completeness.
+
+| Kind | Evidence | Meaning |
+|---|---|---|
+| `attached` | `header`, `threads`, `both` | Direct attachment candidate from a boolean owner header, a valid attachment parent in an explicit snapshot, or both |
+| `attached_descendant` | `parent` | A subagent reachable by explicit spawn-parent edges from a direct candidate |
+| `regular` | `header`, `parent` | Explicit negative at a non-spawned owner, or a descendant of one |
+| `unknown` | `missing`, `invalid`, `parent_missing`, `conflict` | No sufficient signal, invalid flag, incomplete ancestry or inconsistent evidence |
+
+These are observations, with no claim of complete Desktop coverage. Null
+attachment parents, generic forks, shared roots and timing alone are
+insufficient. A signed descendant classification survives overlap with a legacy
+report that lacks the parent signal. Contradictory parent classifications or
+conflicting direct observations downgrade to unknown. Conflicting
+response contents or spawn metadata still reject the import. Group cache
+percent is 100 × sum(cached input) / sum(input), undefined at zero input.
+No new telemetry labels or series are defined.
+
 Local response usage comes only from native top-level `token_usage_record.payload.usage`;
 cumulative token counts are ignored and unsupported formats remain partial/null.
 Native thread checkpoints are reconciliation-only; missing/mismatched totals

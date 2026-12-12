@@ -8,6 +8,7 @@ from decimal import Decimal, localcontext
 from itertools import groupby
 
 from scripts import session_quota as quota
+from scripts import session_conversations as conversations
 from scripts import session_usage as usage
 
 TAIPEI = dt.timezone(dt.timedelta(hours=8), "Asia/Taipei")
@@ -202,12 +203,30 @@ def _weekly(samples, rows, history):
     return result
 
 
+def _conversation_groups(rows, dimensions):
+    groups = defaultdict(list)
+    for row in rows:
+        groups[tuple(row[k] for k in dimensions)].append(row)
+    result = []
+    for key, group in sorted(groups.items()):
+        totals = _totals(group)
+        inputs = totals["input_tokens"]
+        threads = {r.get("session_key") for r in group}
+        result.append(dict(zip(dimensions, key), **totals,
+                           threads=len(threads) if None not in threads else None,
+                           cache_percent=100 * totals["cached_input_tokens"] / inputs if inputs else None))
+    return result
+
+
 def _period(name, start, end, rows, samples):
     history = quota.history(samples)
     groups = defaultdict(list)
     for row in rows:
         groups[tuple(row[key] for key in DIMENSIONS)].append(row)
     return dict(name=name, start=start, end=end, totals=_totals(rows), mix=mix(rows),
+                conversations=_conversation_groups(rows, ("conversation_kind",)),
+                conversation_groups=_conversation_groups(rows, ("conversation_kind", "conversation_evidence",
+                                                               *DIMENSIONS)),
                 groups=[dict(zip(DIMENSIONS, key), **_totals(group)) for key, group in sorted(groups.items())],
                 weekly=_weekly(samples, rows, history), net=_net(samples), **history,
                 first=rows[0]["at"] if rows else None, last=rows[-1]["at"] if rows else None)
@@ -219,7 +238,13 @@ def analyze(report: dict, start: dt.datetime, end: dt.datetime, split: dt.dateti
         raise usage.ReportError("invalid_period_bounds")
     metrics = report.get("usage_metrics", {})
     series, duplicates = timeline(metrics.get("account_snapshots", []))
-    rows = sorted((dict(r, at=local_time(r["timestamp"])) for r in report["responses"]), key=lambda r: r["at"])
+    sessions = report.get("sessions", [])
+    signals = {s["session_key"]: conversations.read(s) for s in sessions}
+    rows = []
+    for r in report["responses"]:
+        signal = signals.get(r.get("session_key"), conversations.MISSING)
+        rows.append(dict(r, at=local_time(r["timestamp"]), **conversations.fields(signal)))
+    rows.sort(key=lambda r: r["at"])
     rows = [r for r in rows if start <= r["at"] < end]
     samples = [s for s in series if start <= s["at"] < end]
     bounds = [("before", start, split), ("after", split, end)] if split else [("whole", start, end)]
@@ -237,6 +262,8 @@ def analyze(report: dict, start: dt.datetime, end: dt.datetime, split: dt.dateti
                             daily_rows[date], daily_samples[date]))
     selected = _period("whole", start, end, rows, samples) if split else periods[0]
     return dict(periods=periods, days=days, totals=selected["totals"], series=series, duplicates=duplicates,
+                conversations=selected["conversations"], conversation_groups=selected["conversation_groups"],
+                threads_without_responses=sum(s.get("response_count") == 0 for s in sessions),
                 events=selected["events"], segments=selected["segments"],
                 selected_week=selected["weekly"], start=start, end=end,
                 has_quota_pair=sum(bool(s["valid_windows"]) for s in samples) >= 2,

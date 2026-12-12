@@ -14,6 +14,7 @@ CROSS JOIN LATERAL jsonb_to_record(item) AS r(
   observed timestamptz, imported timestamptz, prior timestamptz, until timestamptz,
   kind text, source text, provider text, tool text, interface text, vendor text, configured text,
   actual text, role text, effort text, speed text, evidence text, funding text, pool text,
+  conversation_kind text, conversation_evidence text, first_retained boolean, unstable bigint,
   caller text, outcome text, latency bigint, tokens_in bigint, cached bigint, written bigint,
   tokens_out bigint, reasoning bigint, requests bigint, estimated numeric,
   unit text, basis int, segment timestamptz, minutes bigint, old_minutes bigint, remaining numeric,

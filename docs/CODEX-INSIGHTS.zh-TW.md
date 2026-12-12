@@ -36,6 +36,34 @@ python3 scripts/toolkit.py @comparison
 - 預設不查網路。省略 `--output` 會輸出 UTF-8 Markdown。省略 `--include-account-usage` 仍可比較 tokens，但無額度資料。另有 `--official-usage` 會連線至供應商，本流程不需要。
 - 報表含使用量、時段、模型與 Credits 淨變化。分享前先審閱敏感程度，只分享核准的摘要。不要分享金鑰或簽章 JSON。
 
+## 側邊對話候選
+
+桌面觀察到的 `session_meta.payload.attached_thread=true` 是附屬候選訊號，未證實所有側聊都會留下此欄位。
+只使用所屬執行緒的標頭。已選用來源可另提供一份獨立且完整的離線 SQLite 快照給
+`session-usage --threads-db $snapshot`。此選項只核對選中執行緒在 `threads` 表是否有有效的
+`attached_thread_parent_id`，不追查或輸出附屬對話所屬的母對話。不要提供執行中的資料庫或未合併 WAL 的副本。
+
+| 分類 | 判讀 |
+|---|---|
+| `attached` | 直接附屬候選，證據為所屬標頭 `header`、快照 `threads` 或兩者 `both` |
+| `attached_descendant` | 沿明示的子代理父鏈找到附屬候選，證據為 `parent`。同一母對話下的兄弟執行緒分開計 |
+| `regular` | 明示 false 的非子代理，或可追溯至該類的子代理 |
+| `unknown` | 未提供訊號、欄位格式錯誤、父鏈不足、循環或矛盾。空的資料庫父欄不證明一般對話 |
+
+原有角色維持獨立。自動審核回應仍是審核角色。子代理本身的 false 不能排除它是側聊的衍生用量。
+同一執行緒跨模型、推理強度或時段時只在全期分類計一次，明細的執行緒數不能直接相加。
+快取率以快取讀取總數除以輸入總數，分母為零時留白。四類回應合計等於原始去重總量。
+
+~~~powershell
+python3 scripts/toolkit.py session-usage --source-root fixtures/session-conversations --key-file $key --output (Join-Path $reportDir 'synthetic.json')
+python3 scripts/toolkit.py session-insights --report (Join-Path $reportDir 'synthetic.json') --key-file $key --start 2026-11-01 --end 2026-11-02 --conversation-kind attached_descendant
+~~~
+
+`--conversation-kind` 只篩選「側邊對話候選與衍生用量」明細，省略即列出全部。
+全期分類、額度、模型比較、Prometheus 對帳與選用發布的範圍不變。合成案例全期 600 tokens，
+直接附屬 2 個執行緒共 300，衍生 100，一般與未知各 100。沒有被收集到的短命對話無法估量。
+若只有舊簽章而沒有原始資料，仍能驗簽及比較總量，缺少證據的分類保留未知。
+
 ## 選用 Grafana
 
 Evaluation 可在本機 `.env` 設定 `EVALUATION_GRAFANA=insights`，讓一般啟動指令自動帶入輕量儀表板。若改用歷史模式，請先改回 `standard`，避免重複佈建相同 UID。

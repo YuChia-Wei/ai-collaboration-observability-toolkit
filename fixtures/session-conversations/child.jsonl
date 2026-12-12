@@ -1,0 +1,4 @@
+{"type":"session_meta","payload":{"id":"sample-child","attached_thread":false,"source":{"subagent":{"thread_spawn":{"parent_thread_id":"sample-left"}}}}}
+{"type":"session_meta","payload":{"id":"sample-left","attached_thread":true}}
+{"type":"turn_context","timestamp":"2026-11-01T04:00:00Z","payload":{"turn_id":"sample-turn-0","thread_id":"sample-child","model":"gpt-8-mini","effort":"high","service_tier":"standard"}}
+{"type":"token_usage_record","timestamp":"2026-11-01T04:00:00Z","payload":{"turn_id":"sample-turn-0","thread_id":"sample-child","session_id":"sample-left","response_id":"sample-response-0","usage":{"input_tokens":80,"cached_input_tokens":36,"cache_write_input_tokens":0,"output_tokens":20,"reasoning_output_tokens":5,"total_tokens":100},"thread_token_usage":{"input_tokens":80,"cached_input_tokens":36,"cache_write_input_tokens":0,"output_tokens":20,"reasoning_output_tokens":5,"total_tokens":100}}}

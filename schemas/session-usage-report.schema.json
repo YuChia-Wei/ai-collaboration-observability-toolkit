@@ -887,7 +887,20 @@
       },
       "additionalProperties": false
     },
+    "conversation": {
+      "dependentRequired": {
+        "conversation_kind": ["conversation_evidence"],
+        "conversation_evidence": ["conversation_kind"]
+      },
+      "anyOf": [
+        {"properties": {"conversation_kind": {"const": "attached"}, "conversation_evidence": {"enum": ["header", "threads", "both"]}}},
+        {"properties": {"conversation_kind": {"const": "attached_descendant"}, "conversation_evidence": {"const": "parent"}, "agent_role": {"const": "subagent"}}},
+        {"properties": {"conversation_kind": {"const": "regular"}, "conversation_evidence": {"enum": ["header", "parent"]}}},
+        {"properties": {"conversation_kind": {"const": "unknown"}, "conversation_evidence": {"enum": ["missing", "invalid", "conflict", "parent_missing"]}}}
+      ]
+    },
     "session": {
+      "allOf": [{"$ref": "#/$defs/conversation"}],
       "type": "object",
       "required": [
         "session_key",
@@ -902,6 +915,8 @@
         "last_seen"
       ],
       "properties": {
+        "conversation_kind": {"type": "string"},
+        "conversation_evidence": {"type": "string"},
         "session_key": {
           "type": "string",
           "pattern": "^[0-9a-f]{64}$"
@@ -1246,6 +1261,7 @@
       "additionalProperties": false
     },
     "session_v3": {
+      "allOf": [{"$ref": "#/$defs/conversation"}],
       "type": "object",
       "required": [
         "session_key",
@@ -1261,6 +1277,8 @@
         "non_billable_tokens"
       ],
       "properties": {
+        "conversation_kind": {"type": "string"},
+        "conversation_evidence": {"type": "string"},
         "session_key": {
           "type": "string",
           "pattern": "^[0-9a-f]{64}$"

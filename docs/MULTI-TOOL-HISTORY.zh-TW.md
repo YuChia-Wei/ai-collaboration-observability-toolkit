@@ -46,13 +46,37 @@ Evaluation 使用其原有模式覆寫檔及獨立的 Phoenix 設定，再加 hi
 python3 scripts/toolkit.py local-history --mode core --store $env:HISTORY_STORE --key-file $key --source-root $active --source-root $archived --include-account-usage --feed $approvedFeed --watch-seconds 900
 ~~~
 
-省略不存在或未授權的參數。預設單次，指定 `--watch-seconds` 才在前景啟動後立即掃描、定期再試，最小 30 秒。Ctrl+C 停止，重新執行補讀仍存在的檔案。沒有主機自動啟動設定。直接讀檔限核准的 rollout 根目錄，不可指向整個使用者目錄。停用來源不會刪除已留存的觀測。
+省略不存在或未授權的參數。預設單次，指定 `--watch-seconds` 才在前景啟動後立即掃描、定期再試，最小 1 秒。Ctrl+C 停止，重新執行補讀仍存在的檔案。沒有主機自動啟動設定。直接讀檔限核准的 rollout 根目錄，不可指向整個使用者目錄。停用來源不會刪除已留存的觀測。
 
 - 每次枚舉來源，以檔案識別、大小與修改時間辨識變化。變更的檔案從頭讀取，跨來源使用 HMAC 去重。目錄搬移、輪替或封存重播不會再加一次。請以原子換檔或附加方式產生資料，勿原地改內容又保留全部檔案屬性。不要混用獨立用途的目錄。
-- 匯入器檢查讀取前後的檔案版本。移動中的輸入、損壞的 feed、相同鍵但數值衝突或無效簽章會中止該次交易，保留前次可用投影。watch 模式僅寫入固定錯誤代碼並於下輪重試。rollout 沿用原解析器，壞行計入診斷，下次檔案變更會重讀。發現衝突先比對核准來源，必要時用新的專用目錄重建。
+- 匯入器檢查讀取前後的檔案版本。單次匯入遇移動中的輸入會中止交易。前景輪詢會略過讀取時變動或消失的 rollout，保留其他穩定檔案，下輪再試。損壞的 feed、相同鍵但數值衝突或無效簽章仍會中止交易，保留前次可用投影。watch 模式僅寫入固定錯誤代碼。rollout 沿用原解析器，壞行計入診斷，下次檔案變更會重讀。發現衝突先比對核准來源，必要時用新的專用目錄重建。
 - 針對首次到達和遲到觀測分別保存來源時間與匯入時間，按觀測重排重算，不覆寫首度匯入時間。歷史來源已刪除、從未收集、超出保留窗口或缺少基準都不能補成零。資料品質頁列出掃描與來源時間，失敗後須核對終端代碼及掃描是否過期。
 - 新目錄初始保留 400 天，`--retain-days` 可設 1 至 3650，省略即沿用目錄政策。每次成功匯入按 UTC 觀測時間清理過期明細，縮短期限會移除舊觀測。日彙總由保留的明細查詢，未作跨期限封存。這不會修改 Prometheus、Loki、Tempo 的保留設定。資料卷和衍生的 CSV 不能代替備份，另行保護私有資料庫、原始來源與金鑰。
-- 增量範圍為輸入掃描及去重。每次重建最小投影，SQL 依範圍掃描檔案。這是工作站規模設計，容量與查詢延遲須按實際負載驗收。
+- 增量範圍為輸入掃描及去重。變動時重建最小投影，SQL 依範圍掃描檔案。短間隔輪詢且無變動時約每分鐘更新一次投影，另選 Prometheus 對帳時每輪都查詢。這是工作站規模設計，容量與查詢延遲須按實際負載驗收。
+
+### 短命側聊與衍生用量
+
+~~~powershell
+python3 scripts/toolkit.py local-history --mode core --store $env:HISTORY_STORE --key-file $key --source-root $active --source-root $archived --watch-seconds 2
+~~~
+
+兩秒指一輪結束到下一輪開始的等待時間。掃描、重建投影與 Grafana 更新另計，頻率越高，檔案枚舉成本越高。
+要核對另一份明確授權的離線快照才加 `--threads-db $snapshot`，條件及訊號見[側聊分類](CODEX-INSIGHTS.zh-TW.md)。
+這個選項只對直接掃描的 rollout 生效。簽章匯入採用原有證據。已入庫的回應即使來源消失仍按保留期查閱，
+父執行緒晚到時可重新判讀已留存的子代理。若從未落盤、在輪詢間消失、整段持續寫入或只留下無回應的標頭，無法還原未收到的用量。
+舊庫首次執行會重新掃描指定來源以補齊關聯，找不到來源的舊列保持未知。資料庫檢視表於歷史服務初始化建立，
+升級既有歷史環境時，請於核准維護時段重新載入 history 服務的新結構。輕量模式不顯示側聊分類。
+
+| 查詢 | 驗收方式 |
+|---|---|
+| 01 使用總覽 | 以「對話分類」選直接附屬或衍生用量，另依附屬證據、角色、模型、推理強度分組，檢視每日 tokens 與快取讀取率 |
+| 04 模型效率 | A、B 可獨立選對話分類。篩去部分 Codex 用量時不計週額度效率，避免將帳戶扣額歸給側聊 |
+| 06 資料品質 | 查未知與衝突樣本、觀測與匯入時間、最近一次輪詢遇到的異動檔案數。首見數只計保留期第一筆回應落在選區的執行緒。區間活躍執行緒去重數見離線報表 |
+| 匿名摘要 | 例如 `--a-filter conversation_kind=attached --b-filter conversation_kind=attached_descendant`，也可篩選 `conversation_evidence`。無觀測時用量為未知 |
+
+隔離驗收可在上方快速驗收匯入命令另加 `--source-root fixtures/session-conversations`，
+並在重啟測試前後執行 `python3 tests/history_grafana_smoke.py --check-conversations`。
+會額外核對 2026-11-01 的分類、快取率、A/B、首見執行緒和無樣本區間。
 
 ## 六個入口與公式
 
@@ -60,10 +84,10 @@ python3 scripts/toolkit.py local-history --mode core --store $env:HISTORY_STORE 
 
 | 入口及 UID | 操作與限制 |
 |---|---|
-| 01 使用總覽 `ai-agent-usage` | 查當日、昨日同時段、近七天、本月、每小時及每日、峰值、角色和工具矩陣。可排除自動審核。歷史篩選使用工具、介面、模型供應商、設定、回報、推理、速度、角色、資金來源、池及證據。下方既有資料使用獨立的 Prometheus 變數。 |
+| 01 使用總覽 `ai-agent-usage` | 查當日、昨日同時段、近七天、本月、每小時及每日、峰值、角色和工具矩陣。可排除自動審核。歷史篩選使用工具、介面、模型供應商、設定、回報、推理、速度、角色、對話分類、附屬證據、資金來源、池及證據。下方既有資料使用獨立的 Prometheus 變數。 |
 | 02 訂閱與重置 `codex-local-quota` | 每池、窗口分鐘和單位分列。點表示觀測，重置標在後次觀測，事件表保留前後讀值、時間、原新排程、判定及證據。贈送餘次與實際重置分開。過期或後續缺樣只能當成歷史。 |
 | 03 API 與費用 `local-api-costs` | 切換供應商原桶及台北日。依桶起點歸日，保留終點，無法按日拆分跨日桶。訂閱、核發、抵扣、購買餘額、現金、申報及牌價各自顯示。餘額只取期內末筆，未匯入就未知。 |
-| 04 模型效率 `codex-local-efficiency` | 四個時間欄預設 auto 平分所選期間，可分別輸入台北 ISO 時間或含時差時間，輸入後按 Enter。兩側各可選工具、設定、推理、速度與角色。先查同設定，再擴大樣本。路由不明、混用、篩掉部分 Codex 回應、分母不同或資料不足時不給模型比較比率。 |
+| 04 模型效率 `codex-local-efficiency` | 四個時間欄預設 auto 平分所選期間，可分別輸入台北 ISO 時間或含時差時間，輸入後按 Enter。兩側各可選工具、設定、推理、速度、角色與對話分類。先查同設定，再擴大樣本。路由不明、混用、篩掉部分 Codex 回應、分母不同或資料不足時不給模型比較比率。 |
 | 05 跨工具協作 `local-delegation` | 只依明示關聯列出 Codex 到執行端的終態。成功率以有終態結果為分母，延遲只用已知樣本。未知呼叫端分列。時間相近、共用模型、相同工作區均不能建立關聯。 |
 | 06 資料品質 `local-coverage` | 查最後觀測、最後匯入、樣本、模型未辨識率、缺口、重播與晚到。無來源、未支援、未啟用、拒絕、錯誤、過期、明示無活動與實際零值分開。附 Collector 連結。 |
 
@@ -79,7 +103,7 @@ Codex 依[訂閱窗口規則](CODEX-INSIGHTS.zh-TW.md)分段。每段取首末�
 python3 scripts/toolkit.py local-history --mode core --store $env:HISTORY_STORE --key-file $key --a-from $aStart --a-to $aEnd --b-from $bStart --b-to $bEnd --a-filter tool=codex --b-filter tool=codex --summary $summary
 ~~~
 
-摘要可各自重複 `--a-filter`、`--b-filter`，欄位為 tool、configured、effort、speed、role。可分享 Markdown 包含結論、樣本、圖表、公式、限制與建議，移除餘額、金額、路徑與關聯鍵。仍有時段、設定和聚合用量，對外分享前請自行審閱。若只需對帳，使用 `--a-from`、`--a-to` 與 `--prometheus-port` 指定已核准的本機 Prometheus v3 查詢埠。每區間保存最近一次核對結果，與摘要篩選無關。差額為 increase 減該次本機 Codex 逐筆總量。scrapes、usable、series、resets 是覆蓋診斷，計數器重置與訂閱重置不同。遲到後需重跑該區間，勿跨來源相加。
+摘要可各自重複 `--a-filter`、`--b-filter`，欄位為 tool、configured、effort、speed、role、conversation_kind、conversation_evidence。可分享 Markdown 包含結論、樣本、圖表、公式、限制與建議，移除餘額、金額、路徑與關聯鍵。仍有時段、設定和聚合用量，對外分享前請自行審閱。若只需對帳，使用 `--a-from`、`--a-to` 與 `--prometheus-port` 指定已核准的本機 Prometheus v3 查詢埠。每區間保存最近一次核對結果，與摘要篩選無關。差額為 increase 減該次本機 Codex 逐筆總量。scrapes、usable、series、resets 是覆蓋診斷，計數器重置與訂閱重置不同。遲到後需重跑該區間，勿跨來源相加。
 
 ## 來源接法與查證邊界
 

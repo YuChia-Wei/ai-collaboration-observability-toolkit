@@ -8,6 +8,20 @@ Keep the key, inputs and store separate, outside the repository. Use a private
 directory with restrictive access controls. A store is dedicated to one account
 set. Never mount the ledger or key into a container.
 
+Attached conversation evidence is local metadata. The optional `--threads-db`
+input must be a separate, consistent offline SQLite snapshot. The reader checks
+only a parent-presence predicate for selected owner IDs. There is no automatic
+discovery, live database access, title lookup or export of the attachment
+parent. Keep the snapshot private and outside the store. It can contain
+unrelated personal content. No snapshot is needed for rollout header evidence.
+
+For late arrivals the private ledger reuses HMAC owner and spawn-parent keys
+and stores a bounded classification, role, evidence and retention timestamp.
+No lineage key is projected. The dashboard gets categories and a first-retained
+flag on response rows. Watch is a foreground process with explicit input roots.
+Classifications, lineage and thread counts are excluded from OTLP and from
+Corporate. Review even anonymous breakdowns for rare or identifiable patterns.
+
 The [history overlay](MULTI-TOOL-HISTORY.zh-TW.md) gives Grafana read access to
 the minimized projection via an internal network and a SELECT-only database
 role. Container-local initialization uses a Unix socket. Network authentication

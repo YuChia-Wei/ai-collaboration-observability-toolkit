@@ -12,10 +12,13 @@ import json
 import os
 import re
 import secrets
+import sqlite3
 from collections import defaultdict
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any, Iterable
+
+from scripts import session_conversations as conversations
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_RATE_CARD = ROOT / "config/session-usage/codex-credit-rates.json"
@@ -284,6 +287,7 @@ def _scan(path: Path, diagnostics: dict[str, int], *, include_account_usage: boo
     """Retain only approved metadata, never complete input payloads."""
     events: list[dict[str, Any]] = []
     headers: dict[str, dict] = {}
+    signals = {}
     active = None
     partial = False
     try:
@@ -325,6 +329,8 @@ def _scan(path: Path, diagnostics: dict[str, int], *, include_account_usage: boo
                             or (identity in headers and headers[identity] != header)):
                         raise ReportError("conflicting_session_metadata")
                     headers[identity] = header
+                    signals[identity] = conversations.combine(signals.get(identity, conversations.MISSING),
+                                                               conversations.header(payload))
                     if active != identity:
                         events.append({"kind": "header"})
                     active = identity
@@ -386,10 +392,11 @@ def _scan(path: Path, diagnostics: dict[str, int], *, include_account_usage: boo
         diagnostics["inherited_metadata_records"] += len(headers) - 1
         if meta["role"] == "primary" and not meta["fork"]:
             owners = {e["thread_id"] for e in events if e["kind"] == "token_usage_record"} & headers.keys()
-            if len(owners) != 1:
+            if len(owners) == 1:
+                meta = headers[owners.pop()]
+            elif meta["id"] not in owners or signals[meta["id"]][0] != "attached":
                 raise ReportError("ambiguous_session_metadata")
-            meta = headers[owners.pop()]
-    return meta, events, partial
+    return dict(meta, signal=signals[meta["id"]]), events, partial
 
 
 def _total(records: Iterable[dict[str, Any]]) -> dict[str, int]:
@@ -463,6 +470,7 @@ def _assemble_report(responses: list[dict[str, Any]], descriptors: list[dict[str
         if modern:
             groups[-1]["non_billable_tokens"] = sum(row["non_billable_tokens"] for row in rows)
     sessions = []
+    kinds = conversations.resolve({d["session_key"]: d for d in descriptors})
     for descriptor in sorted(descriptors, key=lambda row: row["session_key"]):
         rows = by_session[descriptor["session_key"]]
         status = descriptor["status"]
@@ -473,6 +481,7 @@ def _assemble_report(responses: list[dict[str, Any]], descriptors: list[dict[str
                                                             or row["configured_service_tier"] == "unknown" for row in rows)):
             status = "partial"
         sessions.append({"session_key": descriptor["session_key"],
+                         **conversations.fields(kinds[descriptor["session_key"]]),
                          "parent_session_key": descriptor["parent_session_key"],
                          "agent_role": descriptor["agent_role"], "status": status,
                          "response_count": len(rows), "tokens": _total(rows) if rows else None,
@@ -515,7 +524,8 @@ def collect_report(source_root: Path, key: bytes, *, session_id: str | None = No
                    include_subagents: bool = False, rate_card: dict[str, Any] | None = None,
                    include_account_usage: bool = False, official_usage: bool = False,
                    codex_bin: str | None = None, official_timeout: float = 20.0,
-                   changed_files: Iterable[Path] | None = None) -> dict[str, Any]:
+                   changed_files: Iterable[Path] | None = None,
+                   threads_db: Path | None = None) -> dict[str, Any]:
     _key_id(key)
     card = _validate_card(rate_card) if rate_card is not None else load_rate_card()
     roots = [source_root, *additional_roots]
@@ -548,6 +558,8 @@ def collect_report(source_root: Path, key: bytes, *, session_id: str | None = No
             raise ReportError("conflicting_session_metadata")
         if existing and existing["status"] == "partial":
             descriptor["status"] = "partial"
+        if existing:
+            descriptor["signal"] = conversations.combine(existing["signal"], meta["signal"])
         metadata[owner] = descriptor
         settings = None
         turns: dict[str, dict[str, Any]] = {}
@@ -667,6 +679,14 @@ def collect_report(source_root: Path, key: bytes, *, session_id: str | None = No
     by_session: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for row in responses:
         by_session[row["session_key"]].append(row)
+    if threads_db is not None:
+        try:
+            conversations.supplement({k: metadata[k] for k in selected}, threads_db)
+        except (ValueError, OSError, sqlite3.Error):
+            raise ReportError("invalid_threads_snapshot") from None
+    lineage = {k: dict(parent_session_key=m["parent"], agent_role=m["role"], **conversations.fields(m["signal"]))
+               for k, m in metadata.items()}
+    kinds = conversations.resolve(lineage)
     for owner in sorted(selected):
         meta = metadata[owner]
         session_key = _pseudonym(key, "session", owner)
@@ -680,6 +700,7 @@ def collect_report(source_root: Path, key: bytes, *, session_id: str | None = No
             diagnostics["unverified_thread_totals"] += 1
             meta["status"] = "partial"
         descriptors.append({"session_key": session_key,
+                            **conversations.fields(kinds[owner]),
                             "parent_session_key": _pseudonym(key, "session", meta["parent"]) if meta["parent"] else None,
                             "agent_role": meta["role"], "status": meta["status"]})
     selection = "all_sessions" if session_id is None else "session_with_subagents" if include_subagents else "single_session"

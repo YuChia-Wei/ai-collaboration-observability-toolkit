@@ -77,7 +77,30 @@ def _quota_history(lines, data):
              "含回修" if s["corrected"] else "同窗口"] for name, segments in spans for s in segments))
 
 
-def render(data):
+def _conversations(lines, data, headings, focus):
+    lines.extend(["## 側邊對話候選與衍生用量", "",
+                  "attached 為直接附屬候選，attached_descendant 為其衍生子代理，regular 有非附屬證據，"
+                  "unknown 無法判定。此訊號尚未證實涵蓋所有桌面側聊。",
+                  f"全檔有 {data['threads_without_responses']} 個執行緒沒有可計回應。"
+                  "短命或未落盤的對話可能漏收，缺樣不能當成零。快取率為快取讀取除以輸入。"])
+    _table(lines, ["全期分類", "執行緒", "快取率 %", *headings],
+           ([g["conversation_kind"], g["threads"], g["cache_percent"], *_tokens(g)]
+            for g in data["conversations"]))
+    lines.append(("明細僅列出 " + focus if focus else "明細列出全部分類")
+                 + "。全期與帳戶觀測保持原範圍。跨設定或跨時段的執行緒數不可相加。")
+    rows = [[NAMES.get(p["name"], p["name"]), g["conversation_kind"], g["conversation_evidence"],
+             g["configured_model_id"], g["reasoning_effort"], g["configured_service_tier"],
+             g["agent_role"], g["threads"], g["cache_percent"], *_tokens(g)]
+            for p in data["periods"] for g in p["conversation_groups"]
+            if not focus or g["conversation_kind"] == focus]
+    if rows:
+        _table(lines, ["時段", "分類", "證據", "設定模型", "推理強度", "速度", "角色", "執行緒",
+                       "快取率 %", *headings], rows)
+    else:
+        lines.extend(["", "此範圍沒有可用觀測，用量未知。", ""])
+
+
+def render(data, *, conversation_kind=None):
     periods = data["periods"]
     total = data["totals"]
 
@@ -118,6 +141,8 @@ def render(data):
     _table(lines, ["時段", "設定模型", "推理強度", "速度", "角色", *headings],
            ([names(p), g["configured_model_id"], g["reasoning_effort"], g["configured_service_tier"],
              g["agent_role"], *_tokens(g)] for p in all_periods for g in p["groups"]))
+    if "conversations" in data:
+        _conversations(lines, data, headings, conversation_kind)
     _quota_history(lines, data)
     lines.extend(["## 帳戶期間觀察", "",
                   "週額度使用百分點（pp），額外 Credits 淨變化為同方案快照末值減首值。"

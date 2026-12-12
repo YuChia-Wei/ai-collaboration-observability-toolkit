@@ -155,6 +155,26 @@ merge retains the newest official observation, including when that newest
 observation is `unavailable`; conflicting observations at the same timestamp
 fail closed. Optional diagnostic counters retain source-report maxima.
 
+### Attached conversation candidates
+
+`collect_report` keeps its existing calling convention. The optional
+`threads_db=Path(...)` keyword (CLI `--threads-db`) enables an offline SQLite
+snapshot check for selected rollouts. Without it, only owner headers and
+explicit spawn edges are used. Supply a standalone, trusted, checkpointed
+snapshot with a `threads(id, attached_thread_parent_id)` table. Symlinks,
+nonempty WAL or journal sidecars, missing columns and unreadable snapshots
+are rejected. A missing row or NULL parent adds no evidence. The collector
+never creates a snapshot or contacts Desktop.
+
+Join each response to its session by the existing `session_key` for the
+[bounded conversation pair](DATA-CONTRACT.md). The original agent role
+remains available, including approval reviewers. A negative flag on a
+subagent cannot rule out an attached ancestor. A selected thread is counted
+once per grouping, even when repeated in archive and live roots. Use
+[session-insights](CODEX-INSIGHTS.zh-TW.md) for active thread counts and
+per-model breakdowns or [local history](MULTI-TOOL-HISTORY.zh-TW.md)
+for explicit foreground polling and retained, key-free Grafana queries.
+
 ## Reading a report
 
 The exact allowed fields are defined in

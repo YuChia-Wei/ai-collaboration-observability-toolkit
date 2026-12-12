@@ -14,6 +14,7 @@ from pathlib import Path
 
 from scripts import history_sources as src
 from scripts import session_insights as insights
+from scripts import session_conversations as conversations
 from scripts import session_quota, session_usage as usage
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -33,6 +34,8 @@ def connect(folder, key):
         CREATE TABLE IF NOT EXISTS observations(
           identity TEXT PRIMARY KEY, chain TEXT, observed TEXT, imported TEXT, payload TEXT);
         CREATE INDEX IF NOT EXISTS observed ON observations(observed);
+        CREATE TABLE IF NOT EXISTS lineage(
+          owner TEXT PRIMARY KEY, parent TEXT, role TEXT, kind TEXT, evidence TEXT, seen TEXT);
     """)
     tag = "v1." + usage._key_id(key)
     with db:
@@ -47,6 +50,16 @@ def revision(path):
     src.require(path.is_file() and not path.is_symlink())
     info = path.stat()
     return f"{info.st_ino}:{info.st_size}:{info.st_mtime_ns}"
+
+
+def _same_rollout(path, expected):
+    """Only a changed or vanished file is retryable. Reject symlinks and other bad inputs."""
+    try:
+        return revision(path) == expected
+    except (FileNotFoundError, usage.ReportError):
+        if path.exists() or path.is_symlink():
+            raise
+        return False
 
 
 def feed(path):
@@ -71,30 +84,62 @@ def result_stream(stream):
                                      call=result["conversation_id"], result=result, configured=configured))
 
 
-def sources(args, db, key, counters):
+def sources(args, db, key, counters, now, cutoff):
     revisions = {}
 
     def changed(path):
         name = usage._pseudonym(key, "local-file", str(path.resolve()))
+        if name in revisions:
+            return None
         current = revision(path)
         if db.execute("SELECT revision FROM files WHERE path=?", (name,)).fetchone() == (current,):
-            return False
+            return None
         revisions[name] = (path, current)
-        return True
+        return name
 
     roots = args.source_root
     if roots:
         src.require(all(p.is_dir() and not p.is_symlink() for p in roots))
-        changed_paths = [p for root in roots for p in root.rglob("*.jsonl") if changed(p)]
-        if changed_paths:
-            report = usage.collect_report(roots[0], key, additional_roots=roots[1:], changed_files=changed_paths,
-                                          include_account_usage=args.include_account_usage)
+        changed_paths = {}
+        for root in roots:
+            for path in root.rglob("*.jsonl"):
+                try:
+                    if name := changed(path):
+                        changed_paths[path] = name
+                except (FileNotFoundError, usage.ReportError):
+                    if not args.watch_seconds or path.exists() or path.is_symlink():
+                        raise
+                    counters["unstable"] += 1
+        # In watch mode a single actively written file must not starve shorter, stable siblings.
+        batches = ([p] for p in changed_paths) if args.watch_seconds else [list(changed_paths)]
+        for batch in batches:
+            if not batch:
+                continue
+            if args.watch_seconds:
+                name = changed_paths[batch[0]]
+                path, expected = revisions.pop(name)
+            try:
+                report = usage.collect_report(roots[0], key, additional_roots=roots[1:], changed_files=batch,
+                                              include_account_usage=args.include_account_usage,
+                                              threads_db=args.threads_db)
+            except usage.ReportError as error:
+                if (not args.watch_seconds or str(error) not in ("source_read_failed", "ambiguous_session_metadata")
+                        or _same_rollout(path, expected)):
+                    raise
+                counters["unstable"] += 1
+                continue
+            if args.watch_seconds:
+                if not _same_rollout(path, expected):
+                    counters["unstable"] += 1
+                    continue
+                # A later append or rotation will be picked up by the next pass.
+                db.execute("INSERT OR REPLACE INTO files VALUES(?,?)", (name, expected))
             src.require(hmac.compare_digest(usage._sign(report, key)["signature"], report["signature"]))
-            yield from records(report, args, counters)
+            yield from records(report, args, counters, db, now, cutoff)
     for path in args.report:
         if changed(path):
             from scripts import session_usage_exchange as exchange
-            yield from records(exchange.merge_reports([path], key, local_only=True), args, counters)
+            yield from records(exchange.merge_reports([path], key, local_only=True), args, counters, db, now, cutoff)
     for path in args.feed:
         if changed(path):
             yield from feed(path)
@@ -104,18 +149,33 @@ def sources(args, db, key, counters):
         db.execute("INSERT OR REPLACE INTO files VALUES(?,?)", (name, value))
 
 
-def records(report, args, counters):
+def records(report, args, counters, db, now, cutoff):
     diag = report["diagnostics"]
     counters["duplicates"] += diag["duplicate_response_records"]
     counters["invalid"] += sum(diag[k] for k in ("invalid_json_lines", "invalid_usage_records",
                                                 "invalid_session_metadata", "unsupported_sessions"))
+    for session in report["sessions"]:
+        owner, parent = session["session_key"], session["parent_session_key"]
+        role, seen = session["agent_role"], session["last_seen"] or now
+        if seen < cutoff:
+            continue
+        signal = conversations.read(session)
+        old = db.execute("SELECT parent,role,kind,evidence,seen FROM lineage WHERE owner=?", (owner,)).fetchone()
+        if old:
+            src.require(old[:2] == (parent, role))
+            signal = conversations.combine(old[2:4], signal)
+            seen = max(old[4], seen)
+        db.execute("INSERT OR REPLACE INTO lineage VALUES(?,?,?,?,?,?)", (owner, parent, role, *signal, seen))
+    owners = {r["response_key"]: r["session_key"] for r in report["responses"]}
     for identity, row in src.from_report(report):
+        if row["kind"] == "response":
+            row["_owner"] = owners[identity[1]]
         if row["kind"] != "snapshot" or args.include_account_usage:
             yield identity, row
 
 
 def put(db, entries, key, now, cutoff, counters):
-    last = dict(db.execute("SELECT json_extract(payload,'$.source'),max(observed) FROM observations GROUP BY 1"))
+    last = None
     for identity, row in entries:
         source, at = row["source"], row["observed"]
         if at < cutoff:
@@ -123,17 +183,24 @@ def put(db, entries, key, now, cutoff, counters):
             continue
         src.require(at <= now)
         digest = usage._pseudonym(key, "local-event", *identity)
-        chain = usage._pseudonym(key, "local-chain", identity[2]) if source == "agy_result" else None
+        chain = (usage._pseudonym(key, "local-chain", identity[2]) if source == "agy_result"
+                 else row.pop("_owner", None))
         payload = json.dumps(row, sort_keys=True, allow_nan=False)
-        previous = db.execute("SELECT payload FROM observations WHERE identity=?", (digest,)).fetchone()
+        previous = db.execute("SELECT payload,chain FROM observations WHERE identity=?", (digest,)).fetchone()
         if previous:
             old = json.loads(previous[0])
             if source == "agy_result":
                 old["observed"] = at
             if old != row:
                 raise usage.ReportError("history_conflict")
+            if chain and source == "signed":
+                src.require(previous[1] in (None, chain))
+                if previous[1] is None:
+                    db.execute("UPDATE observations SET chain=? WHERE identity=?", (chain, digest))
             counters["duplicates"] += 1
             continue
+        if last is None:
+            last = dict(db.execute("SELECT json_extract(payload,'$.source'),max(observed) FROM observations GROUP BY 1"))
         counters["late"] += int(at < last.get(source, ""))
         db.execute("INSERT INTO observations VALUES(?,?,?,?,?)", (digest, chain, at, now, payload))
 
@@ -182,6 +249,11 @@ def quotas(samples, imported):
 
 def project(db):
     samples, imported, previous, ends = [], {}, {}, {}
+    lineage = {owner: dict(parent_session_key=parent, agent_role=role, conversation_kind=kind,
+                           conversation_evidence=evidence)
+               for owner, parent, role, kind, evidence in db.execute("SELECT owner,parent,role,kind,evidence FROM lineage")}
+    signals = conversations.resolve(lineage)
+    seen = set()
     rows = []
     for chain, received, payload in db.execute(
             "SELECT chain,imported,payload FROM observations ORDER BY observed,identity"):
@@ -191,7 +263,12 @@ def project(db):
             samples.append(row["snapshot"])
             imported[at] = max(imported.get(at, ""), received)
             continue
-        if chain:
+        if row["source"] == "signed" and row["kind"] == "response":
+            row.update(conversations.fields(signals.get(chain, conversations.MISSING)))
+            if chain:
+                row["first_retained"] = chain not in seen
+                seen.add(chain)
+        elif chain:
             current = row
             row = src.agy_delta(previous.get(chain), current)
             previous[chain] = current
@@ -219,24 +296,30 @@ def serialize(rows):
     return output.getvalue()
 
 
-def update(db, args, key, now, extra=()):
+def update(db, args, key, now, extra=(), *, skip_idle=False):
     from scripts import history_dashboards
 
     at = src.stamp(now.isoformat())
     counters = Counter()
     with db:
         db.execute("BEGIN IMMEDIATE")
+        before = db.total_changes
         old = db.execute("SELECT value FROM metadata WHERE name='options'").fetchone()
         days = args.retain_days or (json.loads(old[0])[0] if old else 400)
         cutoff = src.stamp((now - dt.timedelta(days=days)).isoformat())
-        options = json.dumps([days, args.include_account_usage])
+        snapshot = (usage._pseudonym(key, "threads-snapshot", str(args.threads_db.resolve()), revision(args.threads_db))
+                    if args.threads_db else None)
+        options = json.dumps([days, args.include_account_usage, "conversations-v1", snapshot])
         if old != (options,):
             db.execute("DELETE FROM files")
             db.execute("INSERT OR REPLACE INTO metadata VALUES('options',?)", (options,))
         counters["pruned"] = db.execute("DELETE FROM observations WHERE observed<?", (cutoff,)).rowcount
-        put(db, sources(args, db, key, counters), key, at, cutoff, counters)
+        db.execute("DELETE FROM lineage WHERE seen<?", (cutoff,))
+        put(db, sources(args, db, key, counters, at, cutoff), key, at, cutoff, counters)
         if extra:
             put(db, extra, key, at, cutoff, counters)
+        if skip_idle and db.total_changes == before and not counters["unstable"]:
+            return False
         rows = project(db)
         if args.prometheus_port:
             from scripts import session_insights_io
@@ -254,6 +337,8 @@ def update(db, args, key, now, extra=()):
             db.execute("INSERT OR REPLACE INTO observations VALUES(?,NULL,?,?,?)",
                        (identity, check["observed"], at, json.dumps(check)))
             rows = project(db)
+        if args.watch_seconds and args.source_root:
+            counters.setdefault("unstable", 0)
         rows.append(dict(kind="scan", observed=at, imported=at, prior=cutoff, **counters))
         if args.summary:
             summary = share(rows, bounds(args.a_from, args.a_to), bounds(args.b_from, args.b_to),
@@ -281,7 +366,8 @@ def share(rows, a, b, filters=((), ())):
     means, totals, labels = [], [], []
     for label, (left, right), spec in zip("AB", (a, b), filters):
         options = dict(pair.split("=", 1) for pair in spec)
-        src.require(options.keys() <= {"tool", "configured", "effort", "speed", "role"})
+        src.require(options.keys() <= {"tool", "configured", "effort", "speed", "role", "conversation_kind",
+                                       "conversation_evidence"})
         window = [r for r in rows if left <= insights.local_time(r["observed"]) < right]
         sample = [row for row in window if row["kind"] == "response"
                   and all(row.get(k) == v for k, v in options.items())]
@@ -296,7 +382,9 @@ def share(rows, a, b, filters=((), ())):
         names = sorted({r["tool"] + "/" + r["configured"] for r in sample})
         excluded = sum(r["kind"] in ("response", "activity") for r in window) - n
         uncertain = sum(r["evidence"] in ("ambiguous", "unknown") for r in sample)
+        kinds = sorted({r["conversation_kind"] for r in sample if "conversation_kind" in r})
         labels.append(f"{label} 樣本涵蓋 " + ("、".join(names) or "無回應")
+                      + ("，對話分類 " + "、".join(kinds) if kinds else "")
                       + f"。排除 {excluded} 筆，設定缺漏或路由有歧義 {uncertain} 筆。")
         values = [f"{label} {left:%F %T} – {right:%F %T}", n, total("tokens_in"), total("cached"),
                   total("tokens_out"), total("reasoning"), tokens if n else "未知",
@@ -321,6 +409,7 @@ def register(sub):
     for name in ("source-root", "report", "feed"):
         cli.add_argument("--" + name, type=Path, default=[], action="append")
     cli.add_argument("--include-account-usage", action="store_true")
+    cli.add_argument("--threads-db", type=Path, help="Optional offline threads SQLite snapshot for rollout roots.")
     cli.add_argument("--agy-stdin", action="store_true")
     cli.add_argument("--retain-days", type=int, help="Initial default 400. Omit to keep the store policy.")
     for side in ("a", "b"):
@@ -337,14 +426,17 @@ def command(args):
         store = args.store.resolve()
         src.require(not store.is_relative_to(ROOT) and (args.retain_days is None or 1 <= args.retain_days <= 3650))
         src.require(not args.agy_stdin or args.watch_seconds is None)
-        src.require(args.watch_seconds is None or args.watch_seconds >= 30)
-        for path in [args.key_file, *args.source_root, *args.report, *args.feed]:
+        src.require(args.watch_seconds is None or args.watch_seconds >= 1)
+        src.require(not args.threads_db or args.source_root)
+        inputs = [args.key_file, *args.source_root, *args.report, *args.feed]
+        if args.threads_db:
+            inputs.append(args.threads_db)
+        for path in inputs:
             src.require(not path.resolve().is_relative_to(store) and not store.is_relative_to(path.resolve()))
         if args.summary:
             src.require(args.summary.suffix == ".md" and not args.summary.resolve().is_relative_to(store)
                         and not args.summary.resolve().is_relative_to(ROOT)
-                        and all(args.summary.resolve() != p.resolve() for p in
-                                [args.key_file, *args.report, *args.feed]))
+                        and all(args.summary.resolve() != p.resolve() for p in inputs))
         key = usage.read_key(args.key_file)
         db = connect(args.store, key)
         try:
@@ -354,11 +446,16 @@ def command(args):
                     update(db, args, key, dt.datetime.now(dt.UTC), [entry])
                     print("history_updated", flush=True)
                 return
+            refresh = 0
             while True:
                 try:
-                    update(db, args, key, dt.datetime.now(dt.UTC))
-                    print("history_updated", flush=True)
+                    # Fast watch polls file revisions, rebuilding only on change or heartbeat.
+                    idle = bool(args.watch_seconds and not args.prometheus_port and time.monotonic() < refresh)
+                    if update(db, args, key, dt.datetime.now(dt.UTC), skip_idle=idle) is not False:
+                        refresh = time.monotonic() + 60
+                        print("history_updated", flush=True)
                 except FAILURES:
+                    refresh = 0
                     if not args.watch_seconds:
                         raise
                     print("history_update_failed_retrying", file=sys.stderr, flush=True)

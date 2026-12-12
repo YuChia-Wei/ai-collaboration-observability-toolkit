@@ -16,7 +16,8 @@ PAGES = [
 ]
 DIMS = {"tool": "執行工具", "interface": "介面", "vendor": "模型供應商", "configured": "設定模型",
         "actual": "回報模型", "effort": "推理", "speed": "速度", "role": "角色", "funding": "額度來源",
-        "pool": "額度池", "evidence": "證據"}
+        "pool": "額度池", "evidence": "證據", "conversation_kind": "對話分類",
+        "conversation_evidence": "附屬證據"}
 WINDOW = "observed >= $__timeFrom()::timestamptz AND observed < $__timeTo()::timestamptz"
 DAY = "date_trunc('day', observed, 'Asia/Taipei')"
 SUM = """sum(tokens_in+tokens_out) AS "總 tokens",
@@ -120,6 +121,14 @@ def overview(page):
     page.panel("帳戶快照 · 僅計樣本，獨立於工具篩選", """SELECT source,pool,unit,count(*) AS "樣本",
       max(observed) AS "最後觀測" FROM facts WHERE kind IN ('quota','balance') AND """ +
                WINDOW + " GROUP BY 1,2,3", 6)
+    page.panel("Codex 側聊候選 · attached 直接附屬 / attached_descendant 衍生子代理",
+               """SELECT conversation_kind AS "分類", conversation_evidence AS "證據",
+               role AS "角色", configured AS "設定模型", effort AS "推理強度",
+               sum(tokens_in) AS "輸入",sum(cached) AS "快取讀取",sum(reasoning) AS "推理 tokens",""" +
+               SUM + data + " AND tool='codex' GROUP BY 1,2,3,4,5 ORDER BY 9 DESC", 10)
+    page.panel("Codex 側聊候選 · 每日用量，空白代表未知",
+               "SELECT " + DAY + """ AS time,sum(tokens_in+tokens_out) AS tokens,conversation_kind AS metric""" +
+               data + " AND tool='codex' GROUP BY 1,3 ORDER BY 1", 8, True)
 
 
 def quota(page):
@@ -203,7 +212,7 @@ def efficiency(page):
             name = key + "_" + field
             page.variables.append(variable(name, key + " " + label + " · 台北 ISO"))
             limits.append(f"coalesce(nullif({ref(name)},'auto')::timestamptz,{default})")
-        filt = page.controls(key, ["tool", "configured", "effort", "speed", "role"])
+        filt = page.controls(key, ["tool", "configured", "effort", "speed", "role", "conversation_kind"])
         tables.append(f"""SELECT '{key}' AS side, {limits[0]} AS l, {limits[1]} AS h, *,
           ({filt}) AS chosen FROM raw WHERE observed>={limits[0]} AND observed<{limits[1]}""")
     query = """WITH raw AS MATERIALIZED (SELECT * FROM facts WHERE kind IN ('response','quota','boundary')),
@@ -244,12 +253,13 @@ def efficiency(page):
       pp AS "對齊百分點",round(pp*1000000/t,3) AS "點／百萬 tokens",round(pp*100/n,3) AS "點／百筆",
       round(t/nullif(pp,0),1) AS "tokens／點" FROM totals v LEFT JOIN aligned_total USING(side) ORDER BY side""", 6)
     page.panel("樣本組成 · 調整設定比較相同角色", query + """
-      SELECT side,tool,configured,actual,effort,speed,role,evidence,count(*) AS "樣本",
-      min(observed) AS "首筆",max(observed) AS "末筆" FROM r WHERE chosen GROUP BY 1,2,3,4,5,6,7,8 ORDER BY 1,9 DESC""")
+      SELECT side,tool,configured,actual,effort,speed,role,evidence,conversation_kind,count(*) AS "樣本",
+      min(observed) AS "首筆",max(observed) AS "末筆" FROM r WHERE chosen GROUP BY 1,2,3,4,5,6,7,8,9 ORDER BY 1,10 DESC""")
 
 
 def delegation(page):
-    data = " FROM facts WHERE kind IN ('response','activity') AND tool<>'codex' AND " + WINDOW + " AND " + page.controls()
+    data = " FROM facts WHERE kind IN ('response','activity') AND tool<>'codex' AND " + WINDOW + " AND " + page.controls(
+        subset=[k for k in DIMS if not k.startswith("conversation_")])
     page.panel("明示關聯 · 只計執行端終態，無法評估品質", """
       SELECT caller AS "呼叫端",tool,configured,actual,pool,count(*) AS "委派結果",
       round(100*avg((outcome='success')::int) FILTER(WHERE outcome<>'unknown'),2) AS "成功率 %",
@@ -276,12 +286,17 @@ def quality(page):
       round(100.0*unmapped/nullif(responses,0),2) AS "未辨識模型 %" FROM source_list
       LEFT JOIN status USING(source) ORDER BY source""", 12)
     page.panel("最近掃描 · 重播、晚到、保留期與缺口", """SELECT imported,prior AS "保留起點",duplicates,late,
-      invalid,outside,pruned FROM facts WHERE kind='scan'""", 5)
+      invalid,outside,pruned,unstable AS "異動或消失待重試" FROM facts WHERE kind='scan'""", 5)
     page.panel("Prometheus v3 獨立對帳 · 同範圍差額與 counter resets，不能全歸因於重置", """
       SELECT observed,until,imported,local_tokens,increase,gap,resets,series,usable,scrapes,success,expected
       FROM facts WHERE kind='check' AND """ + WINDOW + " ORDER BY observed DESC", 6)
     page.panel("訂閱事件與資料缺口 · 與 counter resets 分列", """SELECT source,problem,count(*) AS "筆數",
       max(observed) AS "最後觀測" FROM facts WHERE problem IS NOT NULL AND """ + WINDOW + " GROUP BY 1,2")
+    page.panel("Codex 附屬證據覆蓋 · 僅計保留期內首筆落在選區的執行緒，未收集的短命對話未知", """
+      SELECT conversation_kind AS "分類",conversation_evidence AS "證據",
+      sum(first_retained::int) AS "首見執行緒",count(*) AS "回應",sum(tokens_in+tokens_out) AS tokens,
+      min(observed) AS "首筆觀測",max(observed) AS "末筆觀測",max(imported) AS "末筆匯入"
+      FROM facts WHERE kind='response' AND tool='codex' AND """ + WINDOW + " GROUP BY 1,2 ORDER BY 1,2", 7)
     # Count scrapes of one gauge channel, never the value of the gauge.
     def samples(selector):
         return ('sum(count_over_time(antigravity_session_tokens{ai_agent_provider="google",'

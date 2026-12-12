@@ -2909,7 +2909,7 @@ def insights_command(args: argparse.Namespace, key: bytes, card: dict, output: P
     if args.prometheus_port is not None:
         for period in data["periods"]:
             period["prometheus"] = session_insights_io.reconcile(period, args.prometheus_port)
-    rendered = session_insights_report.render(data)
+    rendered = session_insights_report.render(data, conversation_kind=args.conversation_kind)
     if output is None:
         sys.stdout.buffer.write(rendered.encode("utf-8"))
     else:
@@ -2938,13 +2938,15 @@ def session_command(args: argparse.Namespace) -> None:
         if args.command == "session-insights":
             return insights_command(args, key, card, output)
         if args.command == "session-usage":
-            if output is not None and any(output.is_relative_to(root.resolve()) for root in args.source_root):
+            if output is not None and (any(output.is_relative_to(root.resolve()) for root in args.source_root)
+                                       or (args.threads_db and output == args.threads_db.resolve())):
                 raise usage.ReportError("protected_output_path")
             report = usage.collect_report(
                 args.source_root[0], key, additional_roots=args.source_root[1:], session_id=args.session_id,
                 include_subagents=args.include_subagents, rate_card=card,
                 include_account_usage=args.include_account_usage, official_usage=args.official_usage,
                 codex_bin=args.codex_bin, official_timeout=args.official_timeout,
+                threads_db=args.threads_db,
             )
         else:
             if not args.reports_root.is_dir() or args.reports_root.is_symlink():
@@ -3033,6 +3035,7 @@ def main() -> int:
                                 help="Explicit rollout root. Repeat to include archives.")
     session_parser.add_argument("--session-id", help="Raw local session selector; never exported.")
     session_parser.add_argument("--include-subagents", action="store_true")
+    session_parser.add_argument("--threads-db", type=Path, help="Optional offline threads SQLite snapshot.")
     session_parser.add_argument("--include-account-usage", action="store_true",
                                 help="Include offline credit/quota observations in the signed report.")
     session_parser.add_argument("--official-usage", action="store_true",
@@ -3049,6 +3052,8 @@ def main() -> int:
     insights.add_argument("--start", required=True, help="Inclusive ISO date/time, default UTC+8.")
     insights.add_argument("--end", required=True, help="Exclusive ISO date/time, default UTC+8.")
     insights.add_argument("--split-at", help="Optional instant separating before and after.")
+    insights.add_argument("--conversation-kind", choices=("attached", "attached_descendant", "regular", "unknown"),
+                          help="Restrict conversation details only. Account and comparison scopes stay unchanged.")
     insights.add_argument("--output", type=Path, help="Aggregate Markdown (.md), default stdout.")
     insights.add_argument("--prometheus-port", type=int, help="Opt in to local Prometheus v3 comparison.")
     insights.add_argument("--publish-local", choices=("core", "evaluation"),
