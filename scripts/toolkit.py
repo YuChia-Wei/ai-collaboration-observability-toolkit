@@ -2247,7 +2247,7 @@ def _check_backend_data(
 
     # A new version retains its identity even when neither rate card covers it.
     for model, role in (
-        ("gpt-6.8-sol", "unknown"),
+        ("gpt-6.8-sol", "primary"),
         ("gpt-6.9-astra", "subagent"),
     ):
         unknown_labels = (
@@ -2986,7 +2986,7 @@ def main() -> int:
     prices = sub.add_parser("rate-card", help="Prepare or deploy a versioned pricing snapshot")
     prices.add_argument("action", choices=("prepare", "deploy"))
     prices.add_argument("--mode", choices=sorted(MODES), default="core")
-    prices.add_argument("--card", type=Path, default=ROOT / "config/pricing/public-2026-10-07.json")
+    prices.add_argument("--card", type=Path, default=ROOT / "config/pricing/public-2026-12-12.json")
     prices.add_argument("--store", type=Path, required=True)
 
     key_parser = sub.add_parser("session-key", help="Create a local company reporting key.")

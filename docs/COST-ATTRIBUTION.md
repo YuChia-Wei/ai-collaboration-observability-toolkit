@@ -276,7 +276,7 @@ sample before treating an `increase()` result as a complete interval.
 
 ## Deploy a versioned JSON price snapshot
 
-The bundled deployment card is `config/pricing/public-2026-10-07.json`.
+The bundled deployment card is `config/pricing/public-2026-12-12.json`.
 It contains independent base-context API USD and Codex credits schedules.
 Amounts are decimal strings per million tokens. Keep the scope, sources,
 verification date, and explicit unknown official effective dates. Change the

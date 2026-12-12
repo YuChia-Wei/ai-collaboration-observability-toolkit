@@ -17,7 +17,7 @@ import yaml
 from scripts import session_usage as usage
 
 ROOT = Path(__file__).resolve().parents[1]
-DEFAULT = ROOT / "config/pricing/public-2026-10-07.json"
+DEFAULT = ROOT / "config/pricing/public-2026-12-12.json"
 RULES = ROOT / "config/prometheus/rules"
 API_RECORD = "ai_agent_active_token_price_usd_per_million"
 CREDIT_RECORD = "ai_agent_active_token_credit_per_million"
@@ -123,7 +123,7 @@ def prepare(path: Path, store: Path, promtool: list[str]) -> tuple[dict, Path]:
     for old in (ROOT / "config/session-usage/archives").glob("*.json"):
         archived = usage.load_rate_card(old)
         artifacts[store / "cards/codex_credits" / archived["version"]] = {"card.json": packed(archived)}
-    for snapshot in (load(DEFAULT), card):
+    for snapshot in (load(ROOT / "config/pricing/public-2026-10-07.json"), load(DEFAULT), card):
         for key in ("api_usd", "codex_credits"):
             section = snapshot[key]
             destination = store / "cards" / key / section["version"]

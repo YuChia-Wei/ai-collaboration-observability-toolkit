@@ -473,7 +473,7 @@ class RepositoryTests(unittest.TestCase):
             statements = processors["transform/privacy_initial"]["metric_statements"][-1]["statements"]
             admission = next(line for line in statements if 'set(attributes["model"], "unmapped")' in line)
             self.assertIn(f'"^{MODEL_NAME.pattern}$"', admission)
-            self.assertIn('resource.attributes["service.name"] == "codex-app-server"', admission)
+            self.assertIn('IsMatch(resource.attributes["service.name"], "^(codex-app-server|codex_exec|codex_cli_rs|Codex Desktop)$")', admission)
             mapping = processors["transform/ai_agent"]["metric_statements"][-1]["statements"]
             copy = next(line for line in mapping if 'set(attributes["model_id"], attributes["model"])' in line)
             self.assertLess(mapping.index(copy), mapping.index(next(line for line in mapping if 'delete_key(attributes, "model")' in line)))
@@ -1238,15 +1238,15 @@ class RepositoryTests(unittest.TestCase):
         self.assertEqual(group["interval"], "30s")
         rules = group["rules"]
         active = [r for r in rules if r["record"].startswith("ai_agent_active_token_")]
-        self.assertEqual(len(active), 49)
+        self.assertEqual(len(active), 77)
         self.assertFalse(any(r["labels"]["model_id"] == "unmapped" for r in active))
         old_sol = next(r for r in legacy["groups"][0]["rules"] if r["record"] == "ai_agent_token_price_usd_per_million" and r["labels"]["model_id"] == "gpt-5.6-sol" and r["labels"]["usage_class"] == "input_uncached")
         new_sol = next(r for r in active if r["record"] == "ai_agent_active_token_price_usd_per_million" and r["labels"]["model_id"] == "gpt-5.6-sol" and r["labels"]["usage_class"] == "input_uncached")
         self.assertEqual(old_sol["expr"], "vector(5)")
-        self.assertTrue(new_sol["expr"].startswith("vector(4)"))
+        self.assertTrue(new_sol["expr"].startswith("vector(5)"))
         for rule in active:
-            self.assertEqual(rule["labels"]["snapshot_read_at"], "2026-10-07")
-            self.assertEqual(rule["labels"]["policy_applied_from"], "2026-10-07T13:21:21Z")
+            self.assertEqual(rule["labels"]["snapshot_read_at"], "2026-12-12")
+            self.assertNotIn("policy_applied_from", rule["labels"])
         credit = [r for r in rules if r["record"] == "ai_agent_estimated_credit_usage_per_second"]
         self.assertEqual(len(credit), 2)
         free = next(r for r in credit if r["labels"]["billing_status"] == "non_billable")
@@ -1301,7 +1301,7 @@ class RepositoryTests(unittest.TestCase):
         fixture = toolkit.yaml_load(ROOT / "tests/prometheus/v3-interval-cost.rules.yml")["groups"][0]
         expected = []
         for rule in production["rules"]:
-            if rule["record"] == "ai_agent_token_usage_total" or rule["record"].startswith("ai_agent_active_token_"):
+            if rule["record"] in ("ai_agent_token_usage_total", "ai_agent_rate_card_info") or rule["record"].startswith("ai_agent_active_token_"):
                 continue
             copied = dict(rule)
             # promtool time starts at Unix epoch; adoption is mapped to 120s.

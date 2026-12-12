@@ -308,7 +308,7 @@ class SessionUsageTests(unittest.TestCase):
             self.assertNotIn(text, json.dumps(report))
 
     def test_new_model_retains_unpriced_tokens(self) -> None:
-        for model in ("gpt-6.2-sol", "gpt-6.2-astra"):
+        for model in ("gpt-6.8-sol", "gpt-6.8-astra"):
             rows = self.first_turn_rows()
             rows[3]["payload"]["model"] = model
             report = self.collect(rows)
@@ -644,7 +644,7 @@ class SessionUsageTests(unittest.TestCase):
 
     def test_current_public_card_is_explicit_and_bad_rates_fail_closed(self) -> None:
         card = session_usage.load_rate_card()
-        self.assertEqual(card["version"], "openai-codex-credits-2026-10-07")
+        self.assertEqual(card["version"], "openai-codex-credits-2026-12-12")
         self.assertEqual(card["models"]["gpt-6.1-sol"], {
             "input_uncached": "50", "input_cached": "2.5", "output": "250",
         })
@@ -816,9 +816,10 @@ class SessionUsageTests(unittest.TestCase):
     def test_archives_keep_complete_snapshots_and_missing_models_remain_unpriced(self) -> None:
         old = session_usage.load_rate_card(session_usage.ARCHIVED_RATE_CARD)
         new = session_usage.load_rate_card()
-        self.assertEqual(old["models"], new["models"])
+        self.assertEqual(old["models"], session_usage.load_rate_card(ROOT / "config/session-usage/archives/openai-codex-credits-2026-10-07.json")["models"])
+        self.assertEqual(new["models"]["gpt-6.3-astra"], {"input_uncached": "200", "input_cached": "10", "output": "1000"})
         self.assertEqual(old["speed_multipliers"], new["speed_multipliers"])
-        archived_new = session_usage.load_rate_card(new_path := ROOT / "config/session-usage/archives/openai-codex-credits-2026-10-07.json")
+        archived_new = session_usage.load_rate_card(new_path := ROOT / "config/session-usage/archives/openai-codex-credits-2026-12-12.json")
         self.assertEqual(session_usage._card_digest(new), session_usage._card_digest(archived_new))
         self.assertEqual(new_path.read_bytes(), session_usage.DEFAULT_RATE_CARD.read_bytes())
         del old["models"]["gpt-6.1-sol"]

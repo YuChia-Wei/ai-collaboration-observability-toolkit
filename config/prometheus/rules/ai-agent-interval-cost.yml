@@ -1,6 +1,6 @@
 # Immutable v2 facts remain in ai-agent-cost.yml. These v3 gauges integrate sampled
 # token rates at the price recorded at each evaluation; they are not billing counters.
-# Snapshot read-back and local adoption: 2026-10-07T13:21:21Z, not official effective date.
+# Auto-review policy adoption: 2026-10-07T13:21:21Z, not official effective date.
 # Official sources: https://developers.openai.com/api/docs/models/
 # Auto-review credit policy: https://help.openai.com/en/articles/11481834
 # https://help.openai.com/en/articles/11369540
@@ -12,593 +12,856 @@ groups:
   interval: 30s
   rules:
   - record: ai_agent_active_token_price_usd_per_million
-    expr: vector(4) and on() (vector(time()) >= 1791379281)
-    labels:
-      ai_agent_provider: openai
-      model_id: gpt-5.6-sol
-      usage_class: input_uncached
-      currency: USD
-      rate_card_version: openai-api-2026-10-07
-      rate_card_source: official_openai_model_pages
-      pricing_scope: base_standard_context
-      snapshot_read_at: '2026-10-07'
-      policy_applied_from: '2026-10-07T13:21:21Z'
-  - record: ai_agent_active_token_price_usd_per_million
-    expr: vector(0.4) and on() (vector(time()) >= 1791379281)
-    labels:
-      ai_agent_provider: openai
-      model_id: gpt-5.6-sol
-      usage_class: input_cached
-      currency: USD
-      rate_card_version: openai-api-2026-10-07
-      rate_card_source: official_openai_model_pages
-      pricing_scope: base_standard_context
-      snapshot_read_at: '2026-10-07'
-      policy_applied_from: '2026-10-07T13:21:21Z'
-  - record: ai_agent_active_token_price_usd_per_million
-    expr: vector(5) and on() (vector(time()) >= 1791379281)
-    labels:
-      ai_agent_provider: openai
-      model_id: gpt-5.6-sol
-      usage_class: input_cache_write
-      currency: USD
-      rate_card_version: openai-api-2026-10-07
-      rate_card_source: official_openai_model_pages
-      pricing_scope: base_standard_context
-      snapshot_read_at: '2026-10-07'
-      policy_applied_from: '2026-10-07T13:21:21Z'
-  - record: ai_agent_active_token_price_usd_per_million
-    expr: vector(20) and on() (vector(time()) >= 1791379281)
-    labels:
-      ai_agent_provider: openai
-      model_id: gpt-5.6-sol
-      usage_class: output
-      currency: USD
-      rate_card_version: openai-api-2026-10-07
-      rate_card_source: official_openai_model_pages
-      pricing_scope: base_standard_context
-      snapshot_read_at: '2026-10-07'
-      policy_applied_from: '2026-10-07T13:21:21Z'
-  - record: ai_agent_active_token_price_usd_per_million
-    expr: vector(2) and on() (vector(time()) >= 1791379281)
-    labels:
-      ai_agent_provider: openai
-      model_id: gpt-5.6-terra
-      usage_class: input_uncached
-      currency: USD
-      rate_card_version: openai-api-2026-10-07
-      rate_card_source: official_openai_model_pages
-      pricing_scope: base_standard_context
-      snapshot_read_at: '2026-10-07'
-      policy_applied_from: '2026-10-07T13:21:21Z'
-  - record: ai_agent_active_token_price_usd_per_million
-    expr: vector(0.2) and on() (vector(time()) >= 1791379281)
-    labels:
-      ai_agent_provider: openai
-      model_id: gpt-5.6-terra
-      usage_class: input_cached
-      currency: USD
-      rate_card_version: openai-api-2026-10-07
-      rate_card_source: official_openai_model_pages
-      pricing_scope: base_standard_context
-      snapshot_read_at: '2026-10-07'
-      policy_applied_from: '2026-10-07T13:21:21Z'
-  - record: ai_agent_active_token_price_usd_per_million
-    expr: vector(2.5) and on() (vector(time()) >= 1791379281)
-    labels:
-      ai_agent_provider: openai
-      model_id: gpt-5.6-terra
-      usage_class: input_cache_write
-      currency: USD
-      rate_card_version: openai-api-2026-10-07
-      rate_card_source: official_openai_model_pages
-      pricing_scope: base_standard_context
-      snapshot_read_at: '2026-10-07'
-      policy_applied_from: '2026-10-07T13:21:21Z'
-  - record: ai_agent_active_token_price_usd_per_million
-    expr: vector(12) and on() (vector(time()) >= 1791379281)
-    labels:
-      ai_agent_provider: openai
-      model_id: gpt-5.6-terra
-      usage_class: output
-      currency: USD
-      rate_card_version: openai-api-2026-10-07
-      rate_card_source: official_openai_model_pages
-      pricing_scope: base_standard_context
-      snapshot_read_at: '2026-10-07'
-      policy_applied_from: '2026-10-07T13:21:21Z'
-  - record: ai_agent_active_token_price_usd_per_million
-    expr: vector(0.2) and on() (vector(time()) >= 1791379281)
-    labels:
-      ai_agent_provider: openai
-      model_id: gpt-5.6-luna
-      usage_class: input_uncached
-      currency: USD
-      rate_card_version: openai-api-2026-10-07
-      rate_card_source: official_openai_model_pages
-      pricing_scope: base_standard_context
-      snapshot_read_at: '2026-10-07'
-      policy_applied_from: '2026-10-07T13:21:21Z'
-  - record: ai_agent_active_token_price_usd_per_million
-    expr: vector(0.02) and on() (vector(time()) >= 1791379281)
-    labels:
-      ai_agent_provider: openai
-      model_id: gpt-5.6-luna
-      usage_class: input_cached
-      currency: USD
-      rate_card_version: openai-api-2026-10-07
-      rate_card_source: official_openai_model_pages
-      pricing_scope: base_standard_context
-      snapshot_read_at: '2026-10-07'
-      policy_applied_from: '2026-10-07T13:21:21Z'
-  - record: ai_agent_active_token_price_usd_per_million
-    expr: vector(0.25) and on() (vector(time()) >= 1791379281)
+    expr: vector(0.25)
     labels:
       ai_agent_provider: openai
       model_id: gpt-5.6-luna
       usage_class: input_cache_write
-      currency: USD
-      rate_card_version: openai-api-2026-10-07
+      rate_card_version: openai-api-2026-12-12
       rate_card_source: official_openai_model_pages
       pricing_scope: base_standard_context
-      snapshot_read_at: '2026-10-07'
-      policy_applied_from: '2026-10-07T13:21:21Z'
+      snapshot_read_at: '2026-12-12'
+      currency: USD
   - record: ai_agent_active_token_price_usd_per_million
-    expr: vector(1.2) and on() (vector(time()) >= 1791379281)
+    expr: vector(0.02)
+    labels:
+      ai_agent_provider: openai
+      model_id: gpt-5.6-luna
+      usage_class: input_cached
+      rate_card_version: openai-api-2026-12-12
+      rate_card_source: official_openai_model_pages
+      pricing_scope: base_standard_context
+      snapshot_read_at: '2026-12-12'
+      currency: USD
+  - record: ai_agent_active_token_price_usd_per_million
+    expr: vector(0.2)
+    labels:
+      ai_agent_provider: openai
+      model_id: gpt-5.6-luna
+      usage_class: input_uncached
+      rate_card_version: openai-api-2026-12-12
+      rate_card_source: official_openai_model_pages
+      pricing_scope: base_standard_context
+      snapshot_read_at: '2026-12-12'
+      currency: USD
+  - record: ai_agent_active_token_price_usd_per_million
+    expr: vector(1.2)
     labels:
       ai_agent_provider: openai
       model_id: gpt-5.6-luna
       usage_class: output
-      currency: USD
-      rate_card_version: openai-api-2026-10-07
+      rate_card_version: openai-api-2026-12-12
       rate_card_source: official_openai_model_pages
       pricing_scope: base_standard_context
-      snapshot_read_at: '2026-10-07'
-      policy_applied_from: '2026-10-07T13:21:21Z'
-  - record: ai_agent_active_token_price_usd_per_million
-    expr: vector(10) and on() (vector(time()) >= 1791379281)
-    labels:
-      ai_agent_provider: openai
-      model_id: gpt-6-astra
-      usage_class: input_uncached
+      snapshot_read_at: '2026-12-12'
       currency: USD
-      rate_card_version: openai-api-2026-10-07
-      rate_card_source: official_openai_model_pages
-      pricing_scope: base_standard_context
-      snapshot_read_at: '2026-10-07'
-      policy_applied_from: '2026-10-07T13:21:21Z'
   - record: ai_agent_active_token_price_usd_per_million
-    expr: vector(1) and on() (vector(time()) >= 1791379281)
-    labels:
-      ai_agent_provider: openai
-      model_id: gpt-6-astra
-      usage_class: input_cached
-      currency: USD
-      rate_card_version: openai-api-2026-10-07
-      rate_card_source: official_openai_model_pages
-      pricing_scope: base_standard_context
-      snapshot_read_at: '2026-10-07'
-      policy_applied_from: '2026-10-07T13:21:21Z'
-  - record: ai_agent_active_token_price_usd_per_million
-    expr: vector(12.5) and on() (vector(time()) >= 1791379281)
-    labels:
-      ai_agent_provider: openai
-      model_id: gpt-6-astra
-      usage_class: input_cache_write
-      currency: USD
-      rate_card_version: openai-api-2026-10-07
-      rate_card_source: official_openai_model_pages
-      pricing_scope: base_standard_context
-      snapshot_read_at: '2026-10-07'
-      policy_applied_from: '2026-10-07T13:21:21Z'
-  - record: ai_agent_active_token_price_usd_per_million
-    expr: vector(50) and on() (vector(time()) >= 1791379281)
-    labels:
-      ai_agent_provider: openai
-      model_id: gpt-6-astra
-      usage_class: output
-      currency: USD
-      rate_card_version: openai-api-2026-10-07
-      rate_card_source: official_openai_model_pages
-      pricing_scope: base_standard_context
-      snapshot_read_at: '2026-10-07'
-      policy_applied_from: '2026-10-07T13:21:21Z'
-  - record: ai_agent_active_token_price_usd_per_million
-    expr: vector(2) and on() (vector(time()) >= 1791379281)
-    labels:
-      ai_agent_provider: openai
-      model_id: gpt-6-sol
-      usage_class: input_uncached
-      currency: USD
-      rate_card_version: openai-api-2026-10-07
-      rate_card_source: official_openai_pricing
-      pricing_scope: base_standard_context
-      snapshot_read_at: '2026-10-07'
-      policy_applied_from: '2026-10-07T13:21:21Z'
-  - record: ai_agent_active_token_price_usd_per_million
-    expr: vector(0.2) and on() (vector(time()) >= 1791379281)
-    labels:
-      ai_agent_provider: openai
-      model_id: gpt-6-sol
-      usage_class: input_cached
-      currency: USD
-      rate_card_version: openai-api-2026-10-07
-      rate_card_source: official_openai_pricing
-      pricing_scope: base_standard_context
-      snapshot_read_at: '2026-10-07'
-      policy_applied_from: '2026-10-07T13:21:21Z'
-  - record: ai_agent_active_token_price_usd_per_million
-    expr: vector(2.5) and on() (vector(time()) >= 1791379281)
-    labels:
-      ai_agent_provider: openai
-      model_id: gpt-6-sol
-      usage_class: input_cache_write
-      currency: USD
-      rate_card_version: openai-api-2026-10-07
-      rate_card_source: official_openai_pricing
-      pricing_scope: base_standard_context
-      snapshot_read_at: '2026-10-07'
-      policy_applied_from: '2026-10-07T13:21:21Z'
-  - record: ai_agent_active_token_price_usd_per_million
-    expr: vector(10) and on() (vector(time()) >= 1791379281)
-    labels:
-      ai_agent_provider: openai
-      model_id: gpt-6-sol
-      usage_class: output
-      currency: USD
-      rate_card_version: openai-api-2026-10-07
-      rate_card_source: official_openai_pricing
-      pricing_scope: base_standard_context
-      snapshot_read_at: '2026-10-07'
-      policy_applied_from: '2026-10-07T13:21:21Z'
-  - record: ai_agent_active_token_price_usd_per_million
-    expr: vector(0.1) and on() (vector(time()) >= 1791379281)
-    labels:
-      ai_agent_provider: openai
-      model_id: gpt-6-luna
-      usage_class: input_uncached
-      currency: USD
-      rate_card_version: openai-api-2026-10-07
-      rate_card_source: official_openai_pricing
-      pricing_scope: base_standard_context
-      snapshot_read_at: '2026-10-07'
-      policy_applied_from: '2026-10-07T13:21:21Z'
-  - record: ai_agent_active_token_price_usd_per_million
-    expr: vector(0.01) and on() (vector(time()) >= 1791379281)
-    labels:
-      ai_agent_provider: openai
-      model_id: gpt-6-luna
-      usage_class: input_cached
-      currency: USD
-      rate_card_version: openai-api-2026-10-07
-      rate_card_source: official_openai_pricing
-      pricing_scope: base_standard_context
-      snapshot_read_at: '2026-10-07'
-      policy_applied_from: '2026-10-07T13:21:21Z'
-  - record: ai_agent_active_token_price_usd_per_million
-    expr: vector(0.125) and on() (vector(time()) >= 1791379281)
-    labels:
-      ai_agent_provider: openai
-      model_id: gpt-6-luna
-      usage_class: input_cache_write
-      currency: USD
-      rate_card_version: openai-api-2026-10-07
-      rate_card_source: official_openai_pricing
-      pricing_scope: base_standard_context
-      snapshot_read_at: '2026-10-07'
-      policy_applied_from: '2026-10-07T13:21:21Z'
-  - record: ai_agent_active_token_price_usd_per_million
-    expr: vector(0.5) and on() (vector(time()) >= 1791379281)
-    labels:
-      ai_agent_provider: openai
-      model_id: gpt-6-luna
-      usage_class: output
-      currency: USD
-      rate_card_version: openai-api-2026-10-07
-      rate_card_source: official_openai_pricing
-      pricing_scope: base_standard_context
-      snapshot_read_at: '2026-10-07'
-      policy_applied_from: '2026-10-07T13:21:21Z'
-  - record: ai_agent_active_token_price_usd_per_million
-    expr: vector(2) and on() (vector(time()) >= 1791379281)
-    labels:
-      ai_agent_provider: openai
-      model_id: gpt-6.1-sol
-      usage_class: input_uncached
-      currency: USD
-      rate_card_version: openai-api-2026-10-07
-      rate_card_source: official_openai_model_pages
-      pricing_scope: base_standard_context
-      snapshot_read_at: '2026-10-07'
-      policy_applied_from: '2026-10-07T13:21:21Z'
-  - record: ai_agent_active_token_price_usd_per_million
-    expr: vector(0.1) and on() (vector(time()) >= 1791379281)
-    labels:
-      ai_agent_provider: openai
-      model_id: gpt-6.1-sol
-      usage_class: input_cached
-      currency: USD
-      rate_card_version: openai-api-2026-10-07
-      rate_card_source: official_openai_model_pages
-      pricing_scope: base_standard_context
-      snapshot_read_at: '2026-10-07'
-      policy_applied_from: '2026-10-07T13:21:21Z'
-  - record: ai_agent_active_token_price_usd_per_million
-    expr: vector(2.5) and on() (vector(time()) >= 1791379281)
-    labels:
-      ai_agent_provider: openai
-      model_id: gpt-6.1-sol
-      usage_class: input_cache_write
-      currency: USD
-      rate_card_version: openai-api-2026-10-07
-      rate_card_source: official_openai_model_pages
-      pricing_scope: base_standard_context
-      snapshot_read_at: '2026-10-07'
-      policy_applied_from: '2026-10-07T13:21:21Z'
-  - record: ai_agent_active_token_price_usd_per_million
-    expr: vector(10) and on() (vector(time()) >= 1791379281)
-    labels:
-      ai_agent_provider: openai
-      model_id: gpt-6.1-sol
-      usage_class: output
-      currency: USD
-      rate_card_version: openai-api-2026-10-07
-      rate_card_source: official_openai_model_pages
-      pricing_scope: base_standard_context
-      snapshot_read_at: '2026-10-07'
-      policy_applied_from: '2026-10-07T13:21:21Z'
-  - record: ai_agent_active_token_credit_per_million
-    expr: vector(100) and on() (vector(time()) >= 1791379281)
+    expr: vector(6.25)
     labels:
       ai_agent_provider: openai
       model_id: gpt-5.6-sol
-      usage_class: input_uncached
-      credit_unit: credits
-      rate_card_version: openai-codex-credits-2026-10-07
-      rate_card_source: official_codex_pricing
-      pricing_scope: published_token_classes
-      snapshot_read_at: '2026-10-07'
-      policy_applied_from: '2026-10-07T13:21:21Z'
-  - record: ai_agent_active_token_credit_per_million
-    expr: vector(10) and on() (vector(time()) >= 1791379281)
+      usage_class: input_cache_write
+      rate_card_version: openai-api-2026-12-12
+      rate_card_source: official_openai_model_pages
+      pricing_scope: base_standard_context
+      snapshot_read_at: '2026-12-12'
+      currency: USD
+  - record: ai_agent_active_token_price_usd_per_million
+    expr: vector(0.5)
     labels:
       ai_agent_provider: openai
       model_id: gpt-5.6-sol
       usage_class: input_cached
-      credit_unit: credits
-      rate_card_version: openai-codex-credits-2026-10-07
-      rate_card_source: official_codex_pricing
-      pricing_scope: published_token_classes
-      snapshot_read_at: '2026-10-07'
-      policy_applied_from: '2026-10-07T13:21:21Z'
-  - record: ai_agent_active_token_credit_per_million
-    expr: vector(500) and on() (vector(time()) >= 1791379281)
+      rate_card_version: openai-api-2026-12-12
+      rate_card_source: official_openai_model_pages
+      pricing_scope: base_standard_context
+      snapshot_read_at: '2026-12-12'
+      currency: USD
+  - record: ai_agent_active_token_price_usd_per_million
+    expr: vector(5)
+    labels:
+      ai_agent_provider: openai
+      model_id: gpt-5.6-sol
+      usage_class: input_uncached
+      rate_card_version: openai-api-2026-12-12
+      rate_card_source: official_openai_model_pages
+      pricing_scope: base_standard_context
+      snapshot_read_at: '2026-12-12'
+      currency: USD
+  - record: ai_agent_active_token_price_usd_per_million
+    expr: vector(30)
     labels:
       ai_agent_provider: openai
       model_id: gpt-5.6-sol
       usage_class: output
-      credit_unit: credits
-      rate_card_version: openai-codex-credits-2026-10-07
-      rate_card_source: official_codex_pricing
-      pricing_scope: published_token_classes
-      snapshot_read_at: '2026-10-07'
-      policy_applied_from: '2026-10-07T13:21:21Z'
-  - record: ai_agent_active_token_credit_per_million
-    expr: vector(50) and on() (vector(time()) >= 1791379281)
+      rate_card_version: openai-api-2026-12-12
+      rate_card_source: official_openai_model_pages
+      pricing_scope: base_standard_context
+      snapshot_read_at: '2026-12-12'
+      currency: USD
+  - record: ai_agent_active_token_price_usd_per_million
+    expr: vector(2.5)
     labels:
       ai_agent_provider: openai
       model_id: gpt-5.6-terra
-      usage_class: input_uncached
-      credit_unit: credits
-      rate_card_version: openai-codex-credits-2026-10-07
-      rate_card_source: official_codex_pricing
-      pricing_scope: published_token_classes
-      snapshot_read_at: '2026-10-07'
-      policy_applied_from: '2026-10-07T13:21:21Z'
-  - record: ai_agent_active_token_credit_per_million
-    expr: vector(5) and on() (vector(time()) >= 1791379281)
+      usage_class: input_cache_write
+      rate_card_version: openai-api-2026-12-12
+      rate_card_source: official_openai_model_pages
+      pricing_scope: base_standard_context
+      snapshot_read_at: '2026-12-12'
+      currency: USD
+  - record: ai_agent_active_token_price_usd_per_million
+    expr: vector(0.2)
     labels:
       ai_agent_provider: openai
       model_id: gpt-5.6-terra
       usage_class: input_cached
-      credit_unit: credits
-      rate_card_version: openai-codex-credits-2026-10-07
-      rate_card_source: official_codex_pricing
-      pricing_scope: published_token_classes
-      snapshot_read_at: '2026-10-07'
-      policy_applied_from: '2026-10-07T13:21:21Z'
-  - record: ai_agent_active_token_credit_per_million
-    expr: vector(300) and on() (vector(time()) >= 1791379281)
+      rate_card_version: openai-api-2026-12-12
+      rate_card_source: official_openai_model_pages
+      pricing_scope: base_standard_context
+      snapshot_read_at: '2026-12-12'
+      currency: USD
+  - record: ai_agent_active_token_price_usd_per_million
+    expr: vector(2)
+    labels:
+      ai_agent_provider: openai
+      model_id: gpt-5.6-terra
+      usage_class: input_uncached
+      rate_card_version: openai-api-2026-12-12
+      rate_card_source: official_openai_model_pages
+      pricing_scope: base_standard_context
+      snapshot_read_at: '2026-12-12'
+      currency: USD
+  - record: ai_agent_active_token_price_usd_per_million
+    expr: vector(12)
     labels:
       ai_agent_provider: openai
       model_id: gpt-5.6-terra
       usage_class: output
-      credit_unit: credits
-      rate_card_version: openai-codex-credits-2026-10-07
-      rate_card_source: official_codex_pricing
-      pricing_scope: published_token_classes
-      snapshot_read_at: '2026-10-07'
-      policy_applied_from: '2026-10-07T13:21:21Z'
-  - record: ai_agent_active_token_credit_per_million
-    expr: vector(5) and on() (vector(time()) >= 1791379281)
-    labels:
-      ai_agent_provider: openai
-      model_id: gpt-5.6-luna
-      usage_class: input_uncached
-      credit_unit: credits
-      rate_card_version: openai-codex-credits-2026-10-07
-      rate_card_source: official_codex_pricing
-      pricing_scope: published_token_classes
-      snapshot_read_at: '2026-10-07'
-      policy_applied_from: '2026-10-07T13:21:21Z'
-  - record: ai_agent_active_token_credit_per_million
-    expr: vector(0.5) and on() (vector(time()) >= 1791379281)
-    labels:
-      ai_agent_provider: openai
-      model_id: gpt-5.6-luna
-      usage_class: input_cached
-      credit_unit: credits
-      rate_card_version: openai-codex-credits-2026-10-07
-      rate_card_source: official_codex_pricing
-      pricing_scope: published_token_classes
-      snapshot_read_at: '2026-10-07'
-      policy_applied_from: '2026-10-07T13:21:21Z'
-  - record: ai_agent_active_token_credit_per_million
-    expr: vector(30) and on() (vector(time()) >= 1791379281)
-    labels:
-      ai_agent_provider: openai
-      model_id: gpt-5.6-luna
-      usage_class: output
-      credit_unit: credits
-      rate_card_version: openai-codex-credits-2026-10-07
-      rate_card_source: official_codex_pricing
-      pricing_scope: published_token_classes
-      snapshot_read_at: '2026-10-07'
-      policy_applied_from: '2026-10-07T13:21:21Z'
-  - record: ai_agent_active_token_credit_per_million
-    expr: vector(250) and on() (vector(time()) >= 1791379281)
+      rate_card_version: openai-api-2026-12-12
+      rate_card_source: official_openai_model_pages
+      pricing_scope: base_standard_context
+      snapshot_read_at: '2026-12-12'
+      currency: USD
+  - record: ai_agent_active_token_price_usd_per_million
+    expr: vector(12.5)
     labels:
       ai_agent_provider: openai
       model_id: gpt-6-astra
-      usage_class: input_uncached
-      credit_unit: credits
-      rate_card_version: openai-codex-credits-2026-10-07
-      rate_card_source: official_codex_pricing
-      pricing_scope: published_token_classes
-      snapshot_read_at: '2026-10-07'
-      policy_applied_from: '2026-10-07T13:21:21Z'
-  - record: ai_agent_active_token_credit_per_million
-    expr: vector(25) and on() (vector(time()) >= 1791379281)
+      usage_class: input_cache_write
+      rate_card_version: openai-api-2026-12-12
+      rate_card_source: official_openai_model_pages
+      pricing_scope: base_standard_context
+      snapshot_read_at: '2026-12-12'
+      currency: USD
+  - record: ai_agent_active_token_price_usd_per_million
+    expr: vector(1)
     labels:
       ai_agent_provider: openai
       model_id: gpt-6-astra
       usage_class: input_cached
-      credit_unit: credits
-      rate_card_version: openai-codex-credits-2026-10-07
-      rate_card_source: official_codex_pricing
-      pricing_scope: published_token_classes
-      snapshot_read_at: '2026-10-07'
-      policy_applied_from: '2026-10-07T13:21:21Z'
-  - record: ai_agent_active_token_credit_per_million
-    expr: vector(1250) and on() (vector(time()) >= 1791379281)
+      rate_card_version: openai-api-2026-12-12
+      rate_card_source: official_openai_model_pages
+      pricing_scope: base_standard_context
+      snapshot_read_at: '2026-12-12'
+      currency: USD
+  - record: ai_agent_active_token_price_usd_per_million
+    expr: vector(10)
+    labels:
+      ai_agent_provider: openai
+      model_id: gpt-6-astra
+      usage_class: input_uncached
+      rate_card_version: openai-api-2026-12-12
+      rate_card_source: official_openai_model_pages
+      pricing_scope: base_standard_context
+      snapshot_read_at: '2026-12-12'
+      currency: USD
+  - record: ai_agent_active_token_price_usd_per_million
+    expr: vector(50)
     labels:
       ai_agent_provider: openai
       model_id: gpt-6-astra
       usage_class: output
-      credit_unit: credits
-      rate_card_version: openai-codex-credits-2026-10-07
-      rate_card_source: official_codex_pricing
-      pricing_scope: published_token_classes
-      snapshot_read_at: '2026-10-07'
-      policy_applied_from: '2026-10-07T13:21:21Z'
-  - record: ai_agent_active_token_credit_per_million
-    expr: vector(50) and on() (vector(time()) >= 1791379281)
-    labels:
-      ai_agent_provider: openai
-      model_id: gpt-6-sol
-      usage_class: input_uncached
-      credit_unit: credits
-      rate_card_version: openai-codex-credits-2026-10-07
-      rate_card_source: official_codex_pricing
-      pricing_scope: published_token_classes
-      snapshot_read_at: '2026-10-07'
-      policy_applied_from: '2026-10-07T13:21:21Z'
-  - record: ai_agent_active_token_credit_per_million
-    expr: vector(5) and on() (vector(time()) >= 1791379281)
-    labels:
-      ai_agent_provider: openai
-      model_id: gpt-6-sol
-      usage_class: input_cached
-      credit_unit: credits
-      rate_card_version: openai-codex-credits-2026-10-07
-      rate_card_source: official_codex_pricing
-      pricing_scope: published_token_classes
-      snapshot_read_at: '2026-10-07'
-      policy_applied_from: '2026-10-07T13:21:21Z'
-  - record: ai_agent_active_token_credit_per_million
-    expr: vector(250) and on() (vector(time()) >= 1791379281)
-    labels:
-      ai_agent_provider: openai
-      model_id: gpt-6-sol
-      usage_class: output
-      credit_unit: credits
-      rate_card_version: openai-codex-credits-2026-10-07
-      rate_card_source: official_codex_pricing
-      pricing_scope: published_token_classes
-      snapshot_read_at: '2026-10-07'
-      policy_applied_from: '2026-10-07T13:21:21Z'
-  - record: ai_agent_active_token_credit_per_million
-    expr: vector(2.5) and on() (vector(time()) >= 1791379281)
+      rate_card_version: openai-api-2026-12-12
+      rate_card_source: official_openai_model_pages
+      pricing_scope: base_standard_context
+      snapshot_read_at: '2026-12-12'
+      currency: USD
+  - record: ai_agent_active_token_price_usd_per_million
+    expr: vector(0.125)
     labels:
       ai_agent_provider: openai
       model_id: gpt-6-luna
-      usage_class: input_uncached
-      credit_unit: credits
-      rate_card_version: openai-codex-credits-2026-10-07
-      rate_card_source: official_codex_pricing
-      pricing_scope: published_token_classes
-      snapshot_read_at: '2026-10-07'
-      policy_applied_from: '2026-10-07T13:21:21Z'
-  - record: ai_agent_active_token_credit_per_million
-    expr: vector(0.25) and on() (vector(time()) >= 1791379281)
+      usage_class: input_cache_write
+      rate_card_version: openai-api-2026-12-12
+      rate_card_source: official_openai_model_pages
+      pricing_scope: base_standard_context
+      snapshot_read_at: '2026-12-12'
+      currency: USD
+  - record: ai_agent_active_token_price_usd_per_million
+    expr: vector(0.01)
     labels:
       ai_agent_provider: openai
       model_id: gpt-6-luna
       usage_class: input_cached
-      credit_unit: credits
-      rate_card_version: openai-codex-credits-2026-10-07
-      rate_card_source: official_codex_pricing
-      pricing_scope: published_token_classes
-      snapshot_read_at: '2026-10-07'
-      policy_applied_from: '2026-10-07T13:21:21Z'
-  - record: ai_agent_active_token_credit_per_million
-    expr: vector(12.5) and on() (vector(time()) >= 1791379281)
+      rate_card_version: openai-api-2026-12-12
+      rate_card_source: official_openai_model_pages
+      pricing_scope: base_standard_context
+      snapshot_read_at: '2026-12-12'
+      currency: USD
+  - record: ai_agent_active_token_price_usd_per_million
+    expr: vector(0.1)
+    labels:
+      ai_agent_provider: openai
+      model_id: gpt-6-luna
+      usage_class: input_uncached
+      rate_card_version: openai-api-2026-12-12
+      rate_card_source: official_openai_model_pages
+      pricing_scope: base_standard_context
+      snapshot_read_at: '2026-12-12'
+      currency: USD
+  - record: ai_agent_active_token_price_usd_per_million
+    expr: vector(0.5)
     labels:
       ai_agent_provider: openai
       model_id: gpt-6-luna
       usage_class: output
-      credit_unit: credits
-      rate_card_version: openai-codex-credits-2026-10-07
-      rate_card_source: official_codex_pricing
-      pricing_scope: published_token_classes
-      snapshot_read_at: '2026-10-07'
-      policy_applied_from: '2026-10-07T13:21:21Z'
-  - record: ai_agent_active_token_credit_per_million
-    expr: vector(50) and on() (vector(time()) >= 1791379281)
+      rate_card_version: openai-api-2026-12-12
+      rate_card_source: official_openai_model_pages
+      pricing_scope: base_standard_context
+      snapshot_read_at: '2026-12-12'
+      currency: USD
+  - record: ai_agent_active_token_price_usd_per_million
+    expr: vector(2.5)
+    labels:
+      ai_agent_provider: openai
+      model_id: gpt-6-sol
+      usage_class: input_cache_write
+      rate_card_version: openai-api-2026-12-12
+      rate_card_source: official_openai_model_pages
+      pricing_scope: base_standard_context
+      snapshot_read_at: '2026-12-12'
+      currency: USD
+  - record: ai_agent_active_token_price_usd_per_million
+    expr: vector(0.2)
+    labels:
+      ai_agent_provider: openai
+      model_id: gpt-6-sol
+      usage_class: input_cached
+      rate_card_version: openai-api-2026-12-12
+      rate_card_source: official_openai_model_pages
+      pricing_scope: base_standard_context
+      snapshot_read_at: '2026-12-12'
+      currency: USD
+  - record: ai_agent_active_token_price_usd_per_million
+    expr: vector(2)
+    labels:
+      ai_agent_provider: openai
+      model_id: gpt-6-sol
+      usage_class: input_uncached
+      rate_card_version: openai-api-2026-12-12
+      rate_card_source: official_openai_model_pages
+      pricing_scope: base_standard_context
+      snapshot_read_at: '2026-12-12'
+      currency: USD
+  - record: ai_agent_active_token_price_usd_per_million
+    expr: vector(10)
+    labels:
+      ai_agent_provider: openai
+      model_id: gpt-6-sol
+      usage_class: output
+      rate_card_version: openai-api-2026-12-12
+      rate_card_source: official_openai_model_pages
+      pricing_scope: base_standard_context
+      snapshot_read_at: '2026-12-12'
+      currency: USD
+  - record: ai_agent_active_token_price_usd_per_million
+    expr: vector(2.5)
     labels:
       ai_agent_provider: openai
       model_id: gpt-6.1-sol
-      usage_class: input_uncached
-      credit_unit: credits
-      rate_card_version: openai-codex-credits-2026-10-07
-      rate_card_source: official_codex_pricing
-      pricing_scope: published_token_classes
-      snapshot_read_at: '2026-10-07'
-      policy_applied_from: '2026-10-07T13:21:21Z'
-  - record: ai_agent_active_token_credit_per_million
-    expr: vector(2.5) and on() (vector(time()) >= 1791379281)
+      usage_class: input_cache_write
+      rate_card_version: openai-api-2026-12-12
+      rate_card_source: official_openai_model_pages
+      pricing_scope: base_standard_context
+      snapshot_read_at: '2026-12-12'
+      currency: USD
+  - record: ai_agent_active_token_price_usd_per_million
+    expr: vector(0.1)
     labels:
       ai_agent_provider: openai
       model_id: gpt-6.1-sol
       usage_class: input_cached
-      credit_unit: credits
-      rate_card_version: openai-codex-credits-2026-10-07
-      rate_card_source: official_codex_pricing
-      pricing_scope: published_token_classes
-      snapshot_read_at: '2026-10-07'
-      policy_applied_from: '2026-10-07T13:21:21Z'
-  - record: ai_agent_active_token_credit_per_million
-    expr: vector(250) and on() (vector(time()) >= 1791379281)
+      rate_card_version: openai-api-2026-12-12
+      rate_card_source: official_openai_model_pages
+      pricing_scope: base_standard_context
+      snapshot_read_at: '2026-12-12'
+      currency: USD
+  - record: ai_agent_active_token_price_usd_per_million
+    expr: vector(2)
+    labels:
+      ai_agent_provider: openai
+      model_id: gpt-6.1-sol
+      usage_class: input_uncached
+      rate_card_version: openai-api-2026-12-12
+      rate_card_source: official_openai_model_pages
+      pricing_scope: base_standard_context
+      snapshot_read_at: '2026-12-12'
+      currency: USD
+  - record: ai_agent_active_token_price_usd_per_million
+    expr: vector(10)
     labels:
       ai_agent_provider: openai
       model_id: gpt-6.1-sol
       usage_class: output
-      credit_unit: credits
-      rate_card_version: openai-codex-credits-2026-10-07
+      rate_card_version: openai-api-2026-12-12
+      rate_card_source: official_openai_model_pages
+      pricing_scope: base_standard_context
+      snapshot_read_at: '2026-12-12'
+      currency: USD
+  - record: ai_agent_active_token_price_usd_per_million
+    expr: vector(1.25)
+    labels:
+      ai_agent_provider: openai
+      model_id: gpt-6.1-terra
+      usage_class: input_cache_write
+      rate_card_version: openai-api-2026-12-12
+      rate_card_source: official_openai_model_pages
+      pricing_scope: base_standard_context
+      snapshot_read_at: '2026-12-12'
+      currency: USD
+  - record: ai_agent_active_token_price_usd_per_million
+    expr: vector(0.05)
+    labels:
+      ai_agent_provider: openai
+      model_id: gpt-6.1-terra
+      usage_class: input_cached
+      rate_card_version: openai-api-2026-12-12
+      rate_card_source: official_openai_model_pages
+      pricing_scope: base_standard_context
+      snapshot_read_at: '2026-12-12'
+      currency: USD
+  - record: ai_agent_active_token_price_usd_per_million
+    expr: vector(1)
+    labels:
+      ai_agent_provider: openai
+      model_id: gpt-6.1-terra
+      usage_class: input_uncached
+      rate_card_version: openai-api-2026-12-12
+      rate_card_source: official_openai_model_pages
+      pricing_scope: base_standard_context
+      snapshot_read_at: '2026-12-12'
+      currency: USD
+  - record: ai_agent_active_token_price_usd_per_million
+    expr: vector(5)
+    labels:
+      ai_agent_provider: openai
+      model_id: gpt-6.1-terra
+      usage_class: output
+      rate_card_version: openai-api-2026-12-12
+      rate_card_source: official_openai_model_pages
+      pricing_scope: base_standard_context
+      snapshot_read_at: '2026-12-12'
+      currency: USD
+  - record: ai_agent_active_token_price_usd_per_million
+    expr: vector(10)
+    labels:
+      ai_agent_provider: openai
+      model_id: gpt-6.2-astra
+      usage_class: input_cache_write
+      rate_card_version: openai-api-2026-12-12
+      rate_card_source: official_openai_model_pages
+      pricing_scope: base_standard_context
+      snapshot_read_at: '2026-12-12'
+      currency: USD
+  - record: ai_agent_active_token_price_usd_per_million
+    expr: vector(0.4)
+    labels:
+      ai_agent_provider: openai
+      model_id: gpt-6.2-astra
+      usage_class: input_cached
+      rate_card_version: openai-api-2026-12-12
+      rate_card_source: official_openai_model_pages
+      pricing_scope: base_standard_context
+      snapshot_read_at: '2026-12-12'
+      currency: USD
+  - record: ai_agent_active_token_price_usd_per_million
+    expr: vector(8)
+    labels:
+      ai_agent_provider: openai
+      model_id: gpt-6.2-astra
+      usage_class: input_uncached
+      rate_card_version: openai-api-2026-12-12
+      rate_card_source: official_openai_model_pages
+      pricing_scope: base_standard_context
+      snapshot_read_at: '2026-12-12'
+      currency: USD
+  - record: ai_agent_active_token_price_usd_per_million
+    expr: vector(40)
+    labels:
+      ai_agent_provider: openai
+      model_id: gpt-6.2-astra
+      usage_class: output
+      rate_card_version: openai-api-2026-12-12
+      rate_card_source: official_openai_model_pages
+      pricing_scope: base_standard_context
+      snapshot_read_at: '2026-12-12'
+      currency: USD
+  - record: ai_agent_active_token_price_usd_per_million
+    expr: vector(2.5)
+    labels:
+      ai_agent_provider: openai
+      model_id: gpt-6.2-sol
+      usage_class: input_cache_write
+      rate_card_version: openai-api-2026-12-12
+      rate_card_source: official_openai_model_pages
+      pricing_scope: base_standard_context
+      snapshot_read_at: '2026-12-12'
+      currency: USD
+  - record: ai_agent_active_token_price_usd_per_million
+    expr: vector(0.1)
+    labels:
+      ai_agent_provider: openai
+      model_id: gpt-6.2-sol
+      usage_class: input_cached
+      rate_card_version: openai-api-2026-12-12
+      rate_card_source: official_openai_model_pages
+      pricing_scope: base_standard_context
+      snapshot_read_at: '2026-12-12'
+      currency: USD
+  - record: ai_agent_active_token_price_usd_per_million
+    expr: vector(2)
+    labels:
+      ai_agent_provider: openai
+      model_id: gpt-6.2-sol
+      usage_class: input_uncached
+      rate_card_version: openai-api-2026-12-12
+      rate_card_source: official_openai_model_pages
+      pricing_scope: base_standard_context
+      snapshot_read_at: '2026-12-12'
+      currency: USD
+  - record: ai_agent_active_token_price_usd_per_million
+    expr: vector(10)
+    labels:
+      ai_agent_provider: openai
+      model_id: gpt-6.2-sol
+      usage_class: output
+      rate_card_version: openai-api-2026-12-12
+      rate_card_source: official_openai_model_pages
+      pricing_scope: base_standard_context
+      snapshot_read_at: '2026-12-12'
+      currency: USD
+  - record: ai_agent_active_token_price_usd_per_million
+    expr: vector(10)
+    labels:
+      ai_agent_provider: openai
+      model_id: gpt-6.3-astra
+      usage_class: input_cache_write
+      rate_card_version: openai-api-2026-12-12
+      rate_card_source: official_openai_model_pages
+      pricing_scope: base_standard_context
+      snapshot_read_at: '2026-12-12'
+      currency: USD
+  - record: ai_agent_active_token_price_usd_per_million
+    expr: vector(0.4)
+    labels:
+      ai_agent_provider: openai
+      model_id: gpt-6.3-astra
+      usage_class: input_cached
+      rate_card_version: openai-api-2026-12-12
+      rate_card_source: official_openai_model_pages
+      pricing_scope: base_standard_context
+      snapshot_read_at: '2026-12-12'
+      currency: USD
+  - record: ai_agent_active_token_price_usd_per_million
+    expr: vector(8)
+    labels:
+      ai_agent_provider: openai
+      model_id: gpt-6.3-astra
+      usage_class: input_uncached
+      rate_card_version: openai-api-2026-12-12
+      rate_card_source: official_openai_model_pages
+      pricing_scope: base_standard_context
+      snapshot_read_at: '2026-12-12'
+      currency: USD
+  - record: ai_agent_active_token_price_usd_per_million
+    expr: vector(40)
+    labels:
+      ai_agent_provider: openai
+      model_id: gpt-6.3-astra
+      usage_class: output
+      rate_card_version: openai-api-2026-12-12
+      rate_card_source: official_openai_model_pages
+      pricing_scope: base_standard_context
+      snapshot_read_at: '2026-12-12'
+      currency: USD
+  - record: ai_agent_active_token_credit_per_million
+    expr: vector(0.5)
+    labels:
+      ai_agent_provider: openai
+      model_id: gpt-5.6-luna
+      usage_class: input_cached
+      rate_card_version: openai-codex-credits-2026-12-12
       rate_card_source: official_codex_pricing
       pricing_scope: published_token_classes
-      snapshot_read_at: '2026-10-07'
-      policy_applied_from: '2026-10-07T13:21:21Z'
+      snapshot_read_at: '2026-12-12'
+      credit_unit: credits
+  - record: ai_agent_active_token_credit_per_million
+    expr: vector(5)
+    labels:
+      ai_agent_provider: openai
+      model_id: gpt-5.6-luna
+      usage_class: input_uncached
+      rate_card_version: openai-codex-credits-2026-12-12
+      rate_card_source: official_codex_pricing
+      pricing_scope: published_token_classes
+      snapshot_read_at: '2026-12-12'
+      credit_unit: credits
+  - record: ai_agent_active_token_credit_per_million
+    expr: vector(30)
+    labels:
+      ai_agent_provider: openai
+      model_id: gpt-5.6-luna
+      usage_class: output
+      rate_card_version: openai-codex-credits-2026-12-12
+      rate_card_source: official_codex_pricing
+      pricing_scope: published_token_classes
+      snapshot_read_at: '2026-12-12'
+      credit_unit: credits
+  - record: ai_agent_active_token_credit_per_million
+    expr: vector(12.5)
+    labels:
+      ai_agent_provider: openai
+      model_id: gpt-5.6-sol
+      usage_class: input_cached
+      rate_card_version: openai-codex-credits-2026-12-12
+      rate_card_source: official_codex_pricing
+      pricing_scope: published_token_classes
+      snapshot_read_at: '2026-12-12'
+      credit_unit: credits
+  - record: ai_agent_active_token_credit_per_million
+    expr: vector(125)
+    labels:
+      ai_agent_provider: openai
+      model_id: gpt-5.6-sol
+      usage_class: input_uncached
+      rate_card_version: openai-codex-credits-2026-12-12
+      rate_card_source: official_codex_pricing
+      pricing_scope: published_token_classes
+      snapshot_read_at: '2026-12-12'
+      credit_unit: credits
+  - record: ai_agent_active_token_credit_per_million
+    expr: vector(750)
+    labels:
+      ai_agent_provider: openai
+      model_id: gpt-5.6-sol
+      usage_class: output
+      rate_card_version: openai-codex-credits-2026-12-12
+      rate_card_source: official_codex_pricing
+      pricing_scope: published_token_classes
+      snapshot_read_at: '2026-12-12'
+      credit_unit: credits
+  - record: ai_agent_active_token_credit_per_million
+    expr: vector(5)
+    labels:
+      ai_agent_provider: openai
+      model_id: gpt-5.6-terra
+      usage_class: input_cached
+      rate_card_version: openai-codex-credits-2026-12-12
+      rate_card_source: official_codex_pricing
+      pricing_scope: published_token_classes
+      snapshot_read_at: '2026-12-12'
+      credit_unit: credits
+  - record: ai_agent_active_token_credit_per_million
+    expr: vector(50)
+    labels:
+      ai_agent_provider: openai
+      model_id: gpt-5.6-terra
+      usage_class: input_uncached
+      rate_card_version: openai-codex-credits-2026-12-12
+      rate_card_source: official_codex_pricing
+      pricing_scope: published_token_classes
+      snapshot_read_at: '2026-12-12'
+      credit_unit: credits
+  - record: ai_agent_active_token_credit_per_million
+    expr: vector(300)
+    labels:
+      ai_agent_provider: openai
+      model_id: gpt-5.6-terra
+      usage_class: output
+      rate_card_version: openai-codex-credits-2026-12-12
+      rate_card_source: official_codex_pricing
+      pricing_scope: published_token_classes
+      snapshot_read_at: '2026-12-12'
+      credit_unit: credits
+  - record: ai_agent_active_token_credit_per_million
+    expr: vector(25)
+    labels:
+      ai_agent_provider: openai
+      model_id: gpt-6-astra
+      usage_class: input_cached
+      rate_card_version: openai-codex-credits-2026-12-12
+      rate_card_source: official_codex_pricing
+      pricing_scope: published_token_classes
+      snapshot_read_at: '2026-12-12'
+      credit_unit: credits
+  - record: ai_agent_active_token_credit_per_million
+    expr: vector(250)
+    labels:
+      ai_agent_provider: openai
+      model_id: gpt-6-astra
+      usage_class: input_uncached
+      rate_card_version: openai-codex-credits-2026-12-12
+      rate_card_source: official_codex_pricing
+      pricing_scope: published_token_classes
+      snapshot_read_at: '2026-12-12'
+      credit_unit: credits
+  - record: ai_agent_active_token_credit_per_million
+    expr: vector(1250)
+    labels:
+      ai_agent_provider: openai
+      model_id: gpt-6-astra
+      usage_class: output
+      rate_card_version: openai-codex-credits-2026-12-12
+      rate_card_source: official_codex_pricing
+      pricing_scope: published_token_classes
+      snapshot_read_at: '2026-12-12'
+      credit_unit: credits
+  - record: ai_agent_active_token_credit_per_million
+    expr: vector(0.25)
+    labels:
+      ai_agent_provider: openai
+      model_id: gpt-6-luna
+      usage_class: input_cached
+      rate_card_version: openai-codex-credits-2026-12-12
+      rate_card_source: official_codex_pricing
+      pricing_scope: published_token_classes
+      snapshot_read_at: '2026-12-12'
+      credit_unit: credits
+  - record: ai_agent_active_token_credit_per_million
+    expr: vector(2.5)
+    labels:
+      ai_agent_provider: openai
+      model_id: gpt-6-luna
+      usage_class: input_uncached
+      rate_card_version: openai-codex-credits-2026-12-12
+      rate_card_source: official_codex_pricing
+      pricing_scope: published_token_classes
+      snapshot_read_at: '2026-12-12'
+      credit_unit: credits
+  - record: ai_agent_active_token_credit_per_million
+    expr: vector(12.5)
+    labels:
+      ai_agent_provider: openai
+      model_id: gpt-6-luna
+      usage_class: output
+      rate_card_version: openai-codex-credits-2026-12-12
+      rate_card_source: official_codex_pricing
+      pricing_scope: published_token_classes
+      snapshot_read_at: '2026-12-12'
+      credit_unit: credits
+  - record: ai_agent_active_token_credit_per_million
+    expr: vector(5)
+    labels:
+      ai_agent_provider: openai
+      model_id: gpt-6-sol
+      usage_class: input_cached
+      rate_card_version: openai-codex-credits-2026-12-12
+      rate_card_source: official_codex_pricing
+      pricing_scope: published_token_classes
+      snapshot_read_at: '2026-12-12'
+      credit_unit: credits
+  - record: ai_agent_active_token_credit_per_million
+    expr: vector(50)
+    labels:
+      ai_agent_provider: openai
+      model_id: gpt-6-sol
+      usage_class: input_uncached
+      rate_card_version: openai-codex-credits-2026-12-12
+      rate_card_source: official_codex_pricing
+      pricing_scope: published_token_classes
+      snapshot_read_at: '2026-12-12'
+      credit_unit: credits
+  - record: ai_agent_active_token_credit_per_million
+    expr: vector(250)
+    labels:
+      ai_agent_provider: openai
+      model_id: gpt-6-sol
+      usage_class: output
+      rate_card_version: openai-codex-credits-2026-12-12
+      rate_card_source: official_codex_pricing
+      pricing_scope: published_token_classes
+      snapshot_read_at: '2026-12-12'
+      credit_unit: credits
+  - record: ai_agent_active_token_credit_per_million
+    expr: vector(2.5)
+    labels:
+      ai_agent_provider: openai
+      model_id: gpt-6.1-sol
+      usage_class: input_cached
+      rate_card_version: openai-codex-credits-2026-12-12
+      rate_card_source: official_codex_pricing
+      pricing_scope: published_token_classes
+      snapshot_read_at: '2026-12-12'
+      credit_unit: credits
+  - record: ai_agent_active_token_credit_per_million
+    expr: vector(50)
+    labels:
+      ai_agent_provider: openai
+      model_id: gpt-6.1-sol
+      usage_class: input_uncached
+      rate_card_version: openai-codex-credits-2026-12-12
+      rate_card_source: official_codex_pricing
+      pricing_scope: published_token_classes
+      snapshot_read_at: '2026-12-12'
+      credit_unit: credits
+  - record: ai_agent_active_token_credit_per_million
+    expr: vector(250)
+    labels:
+      ai_agent_provider: openai
+      model_id: gpt-6.1-sol
+      usage_class: output
+      rate_card_version: openai-codex-credits-2026-12-12
+      rate_card_source: official_codex_pricing
+      pricing_scope: published_token_classes
+      snapshot_read_at: '2026-12-12'
+      credit_unit: credits
+  - record: ai_agent_active_token_credit_per_million
+    expr: vector(1.25)
+    labels:
+      ai_agent_provider: openai
+      model_id: gpt-6.1-terra
+      usage_class: input_cached
+      rate_card_version: openai-codex-credits-2026-12-12
+      rate_card_source: official_codex_pricing
+      pricing_scope: published_token_classes
+      snapshot_read_at: '2026-12-12'
+      credit_unit: credits
+  - record: ai_agent_active_token_credit_per_million
+    expr: vector(25)
+    labels:
+      ai_agent_provider: openai
+      model_id: gpt-6.1-terra
+      usage_class: input_uncached
+      rate_card_version: openai-codex-credits-2026-12-12
+      rate_card_source: official_codex_pricing
+      pricing_scope: published_token_classes
+      snapshot_read_at: '2026-12-12'
+      credit_unit: credits
+  - record: ai_agent_active_token_credit_per_million
+    expr: vector(125)
+    labels:
+      ai_agent_provider: openai
+      model_id: gpt-6.1-terra
+      usage_class: output
+      rate_card_version: openai-codex-credits-2026-12-12
+      rate_card_source: official_codex_pricing
+      pricing_scope: published_token_classes
+      snapshot_read_at: '2026-12-12'
+      credit_unit: credits
+  - record: ai_agent_active_token_credit_per_million
+    expr: vector(10)
+    labels:
+      ai_agent_provider: openai
+      model_id: gpt-6.2-astra
+      usage_class: input_cached
+      rate_card_version: openai-codex-credits-2026-12-12
+      rate_card_source: official_codex_pricing
+      pricing_scope: published_token_classes
+      snapshot_read_at: '2026-12-12'
+      credit_unit: credits
+  - record: ai_agent_active_token_credit_per_million
+    expr: vector(200)
+    labels:
+      ai_agent_provider: openai
+      model_id: gpt-6.2-astra
+      usage_class: input_uncached
+      rate_card_version: openai-codex-credits-2026-12-12
+      rate_card_source: official_codex_pricing
+      pricing_scope: published_token_classes
+      snapshot_read_at: '2026-12-12'
+      credit_unit: credits
+  - record: ai_agent_active_token_credit_per_million
+    expr: vector(1000)
+    labels:
+      ai_agent_provider: openai
+      model_id: gpt-6.2-astra
+      usage_class: output
+      rate_card_version: openai-codex-credits-2026-12-12
+      rate_card_source: official_codex_pricing
+      pricing_scope: published_token_classes
+      snapshot_read_at: '2026-12-12'
+      credit_unit: credits
+  - record: ai_agent_active_token_credit_per_million
+    expr: vector(2.5)
+    labels:
+      ai_agent_provider: openai
+      model_id: gpt-6.2-sol
+      usage_class: input_cached
+      rate_card_version: openai-codex-credits-2026-12-12
+      rate_card_source: official_codex_pricing
+      pricing_scope: published_token_classes
+      snapshot_read_at: '2026-12-12'
+      credit_unit: credits
+  - record: ai_agent_active_token_credit_per_million
+    expr: vector(50)
+    labels:
+      ai_agent_provider: openai
+      model_id: gpt-6.2-sol
+      usage_class: input_uncached
+      rate_card_version: openai-codex-credits-2026-12-12
+      rate_card_source: official_codex_pricing
+      pricing_scope: published_token_classes
+      snapshot_read_at: '2026-12-12'
+      credit_unit: credits
+  - record: ai_agent_active_token_credit_per_million
+    expr: vector(250)
+    labels:
+      ai_agent_provider: openai
+      model_id: gpt-6.2-sol
+      usage_class: output
+      rate_card_version: openai-codex-credits-2026-12-12
+      rate_card_source: official_codex_pricing
+      pricing_scope: published_token_classes
+      snapshot_read_at: '2026-12-12'
+      credit_unit: credits
+  - record: ai_agent_active_token_credit_per_million
+    expr: vector(10)
+    labels:
+      ai_agent_provider: openai
+      model_id: gpt-6.3-astra
+      usage_class: input_cached
+      rate_card_version: openai-codex-credits-2026-12-12
+      rate_card_source: official_codex_pricing
+      pricing_scope: published_token_classes
+      snapshot_read_at: '2026-12-12'
+      credit_unit: credits
+  - record: ai_agent_active_token_credit_per_million
+    expr: vector(200)
+    labels:
+      ai_agent_provider: openai
+      model_id: gpt-6.3-astra
+      usage_class: input_uncached
+      rate_card_version: openai-codex-credits-2026-12-12
+      rate_card_source: official_codex_pricing
+      pricing_scope: published_token_classes
+      snapshot_read_at: '2026-12-12'
+      credit_unit: credits
+  - record: ai_agent_active_token_credit_per_million
+    expr: vector(1000)
+    labels:
+      ai_agent_provider: openai
+      model_id: gpt-6.3-astra
+      usage_class: output
+      rate_card_version: openai-codex-credits-2026-12-12
+      rate_card_source: official_codex_pricing
+      pricing_scope: published_token_classes
+      snapshot_read_at: '2026-12-12'
+      credit_unit: credits
+  - record: ai_agent_rate_card_info
+    expr: vector(1)
+    labels:
+      rate_card_version: public-2026-12-12
   - record: ai_agent_token_usage_total
     expr: |
       sum by (ai_agent_provider, ai_agent_product, agent_role, billing_category, model_id, model_family, evidence_class, service_namespace) (

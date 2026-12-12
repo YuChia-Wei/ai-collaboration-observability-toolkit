@@ -50,6 +50,9 @@ Canonical metric datapoints may use only reviewed bounded dimensions:
   \`approval_reviewer\`, \`subagent\`, or \`unknown\`. A producer-supplied bounded
   role is retained. Codex \`model=codex-auto-review\` maps to
   \`approval_reviewer\`, while its actual \`model_id\` remains \`unmapped\`.
+  Codex app-server, Desktop and CLI metrics with an admitted GPT model and no
+  role default to `primary` by convention. An explicit `unknown` stays unknown.
+  Only the app-server auto-review marker qualifies for the credit exemption.
 - \`tool_category\`: bounded category such as \`execution\`, \`editor\`, or
   \`connector\`; raw tool names are removed from canonical copies.
 - \`token_type\`: provider-reported bounded token class.
