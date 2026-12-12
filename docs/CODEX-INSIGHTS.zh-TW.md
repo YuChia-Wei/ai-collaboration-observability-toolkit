@@ -38,6 +38,8 @@ python3 scripts/toolkit.py @comparison
 
 ## 選用 Grafana
 
+Evaluation 可在本機 `.env` 設定 `EVALUATION_GRAFANA=insights`，讓一般啟動指令自動帶入輕量儀表板。若改用歷史模式，請先改回 `standard`，避免重複佈建相同 UID。
+
 只在私人 Core 或 Evaluation 使用。可在 Grafana 匯入
 [訂閱額度](../config/grafana/insights/codex-quota.json) 和
 [模型用量效率](../config/grafana/insights/codex-efficiency.json)，使用既有 UID 為 `prometheus` 的資料來源。

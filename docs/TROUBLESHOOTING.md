@@ -134,7 +134,8 @@ read-only configuration mounts and named data volumes to minimize this risk.
 ## Port already allocated
 
 Change the corresponding host port in `.env`. Prometheus, Loki, and Tempo host
-port settings apply only when `compose.debug.yaml` is selected. Do not change
+port settings apply only when `compose.debug.yaml` is selected explicitly
+or via `EVALUATION_BACKENDS=debug`. Do not change
 backend container ports or publish Tempo or Phoenix OTLP ports. AI tools must
 use the updated Collector host port.
 

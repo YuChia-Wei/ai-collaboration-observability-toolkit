@@ -67,6 +67,8 @@ For direct backend API troubleshooting, explicitly add the loopback-only
 This additionally publishes Prometheus 9090, Loki 3100, and Tempo 3200 to
 127.0.0.1. Their host ports can be changed with `PROMETHEUS_PORT`, `LOKI_PORT`,
 and `TEMPO_PORT` in `.env`. For Core, use `-f compose.yaml -f compose.debug.yaml`.
+Evaluation also accepts `EVALUATION_BACKENDS=debug`, `EVALUATION_GRAFANA=insights`
+and an optional `EVALUATION_TEMPO_CONFIG` file in the private `.env`.
 See [Operations](docs/OPERATIONS.md).
 
 ## Verified provider surfaces

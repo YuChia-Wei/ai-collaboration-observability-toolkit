@@ -22,10 +22,33 @@ company report validation/deduplication, coverage, and pricing assumptions.
 
     Copy-Item .env.example .env
 
-Review host-facing ports and replace sample passwords. The Prometheus, Loki,
-and Tempo host port settings apply only with `compose.debug.yaml`. The
-untracked .env file may override exact, committed image defaults for controlled tests; an override is
-a reviewed change, not an untracked upgrade mechanism.
+Copy the template only for a new installation. Preserve the local `.env`
+on updates. Review host ports and replace sample passwords. The Prometheus,
+Loki and Tempo port settings apply only when debug access is selected.
+Review image overrides before using them for controlled tests.
+
+### Evaluation workstation settings
+
+These optional `.env` settings apply to both the two-file Evaluation command
+below and `toolkit.py` in Evaluation mode. Core and Corporate ignore them.
+
+| Variable | Default | Opt-in behaviour |
+|---|---|---|
+| `EVALUATION_BACKENDS` | `private` | `debug` reuses the three loopback bindings from `compose.debug.yaml`. |
+| `EVALUATION_GRAFANA` | `standard` | `insights` mounts the lightweight dashboard provider from `compose.insights.yaml`. This does not import data. |
+| `EVALUATION_TEMPO_CONFIG` | `./config/tempo/tempo.yml` | Path to an existing host file mounted read-only. Verify the file before startup. |
+
+Compose selects fragments from `compose.evaluation-options.yaml` automatically.
+Do not pass the fragment file with `-f`. For the history overlay keep
+`EVALUATION_GRAFANA=standard` to avoid provisioning duplicate dashboard UIDs.
+
+Keep private copies of `.env` and referenced external files when moving machines.
+Git restores the option definitions only. Before recreating Tempo, verify
+`overrides.defaults.compaction.block_retention` in the selected file. Falling
+back to the bundled 336h policy may expire older traces. To reproduce a custom
+duration, copy the bundled file outside the checkout and change that field.
+Check Compose syntax without starting containers using
+`docker compose -f compose.yaml -f compose.evaluation.yaml config --quiet`.
 
 ## Compose-first lifecycle
 
@@ -68,8 +91,8 @@ This publishes Prometheus on `127.0.0.1:${PROMETHEUS_PORT:-9090}`, Loki on
 `127.0.0.1:${LOKI_PORT:-3100}`, and Tempo on `127.0.0.1:${TEMPO_PORT:-3200}`.
 For Core, omit `-f compose.evaluation.yaml`; for Corporate, use
 `-f compose.corporate.yaml` in its place. The overlay adds no service or volume.
-Remove `-f compose.debug.yaml` from the next `up -d` to return to normal
-port publishing; do not use `down -v` for this change.
+Remove `-f compose.debug.yaml` and reset `EVALUATION_BACKENDS=private` before
+the next `up -d` to restore normal port publishing. Preserve named volumes.
 
 For an existing Evaluation stack that still has the old backend host ports,
 apply the new default during a maintenance window by recreating only the three

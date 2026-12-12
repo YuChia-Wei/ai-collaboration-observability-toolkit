@@ -397,6 +397,7 @@ def static_validate() -> list[str]:
     compose_paths = [
         ROOT / "compose.yaml",
         ROOT / "compose.evaluation.yaml",
+        ROOT / "compose.evaluation-options.yaml",
         ROOT / "compose.corporate.yaml",
         ROOT / "compose.debug.yaml",
         ROOT / "compose.insights.yaml",
@@ -414,6 +415,7 @@ def static_validate() -> list[str]:
     expected_published_services = {
         "compose.yaml": {"otel-collector", "grafana"},
         "compose.evaluation.yaml": {"phoenix"},
+        "compose.evaluation-options.yaml": set(),
         "compose.corporate.yaml": set(),
         "compose.debug.yaml": {"prometheus", "loki", "tempo"},
         "compose.insights.yaml": set(),

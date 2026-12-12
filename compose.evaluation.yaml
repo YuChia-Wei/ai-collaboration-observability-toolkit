@@ -1,4 +1,25 @@
 services:
+  prometheus:
+    extends:
+      file: compose.evaluation-options.yaml
+      service: prometheus-${EVALUATION_BACKENDS:-private}
+  loki:
+    extends:
+      file: compose.evaluation-options.yaml
+      service: loki-${EVALUATION_BACKENDS:-private}
+  tempo:
+    extends:
+      file: compose.evaluation-options.yaml
+      service: tempo-${EVALUATION_BACKENDS:-private}
+    volumes:
+    - type: bind
+      source: ${EVALUATION_TEMPO_CONFIG:-./config/tempo/tempo.yml}
+      target: /etc/tempo/tempo.yml
+      read_only: true
+  grafana:
+    extends:
+      file: compose.evaluation-options.yaml
+      service: grafana-${EVALUATION_GRAFANA:-standard}
   otel-collector:
     volumes:
     - ${OTEL_EVALUATION_CONFIG:-./config/otel-collector/evaluation.yaml}:/etc/otelcol/config.yaml:ro

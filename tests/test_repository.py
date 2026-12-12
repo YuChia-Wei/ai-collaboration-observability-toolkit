@@ -10,6 +10,7 @@ import tempfile
 import tomllib
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from jsonschema import Draft202012Validator
 
@@ -99,6 +100,59 @@ class RepositoryTests(unittest.TestCase):
                 "tempo": {"ports": ["127.0.0.1:${TEMPO_PORT:-3200}:3200"]},
             },
         )
+
+    def test_evaluation_options_only_reference_reviewed_overlays(self) -> None:
+        options = toolkit.yaml_load(ROOT / "compose.evaluation-options.yaml")["services"]
+        evaluation = toolkit.yaml_load(ROOT / "compose.evaluation.yaml")["services"]
+        for service in ("prometheus", "loki", "tempo", "grafana"):
+            if service == "grafana":
+                variable, default, enabled = "EVALUATION_GRAFANA", "standard", "insights"
+            else:
+                variable, default, enabled = "EVALUATION_BACKENDS", "private", "debug"
+            self.assertEqual(evaluation[service]["extends"], {
+                "file": "compose.evaluation-options.yaml",
+                "service": service + "-${" + variable + ":-" + default + "}",
+            })
+            self.assertEqual(options[f"{service}-{default}"], {})
+            self.assertEqual(options[f"{service}-{enabled}"], {
+                "extends": {"file": f"compose.{enabled}.yaml", "service": service},
+            })
+        self.assertEqual(evaluation["tempo"]["volumes"], [{
+            "type": "bind", "source": "${EVALUATION_TEMPO_CONFIG:-./config/tempo/tempo.yml}",
+            "target": "/etc/tempo/tempo.yml", "read_only": True,
+        }])
+
+    def test_evaluation_resolved_defaults_and_opt_ins(self) -> None:
+        compose = toolkit.find_compose()
+        if not compose:
+            self.skipTest("Compose CLI unavailable")
+        env = {**os.environ, **toolkit.parse_env(ROOT / ".env.example")}
+        for key in ("EVALUATION_BACKENDS", "EVALUATION_GRAFANA", "EVALUATION_TEMPO_CONFIG"):
+            env.pop(key, None)
+        command = compose + ["--env-file", ".env.example", *toolkit.compose_args("evaluation")]
+
+        def resolve(*extra, **overrides):
+            data = subprocess.check_output(
+                command + list(extra) + ["config", "--format", "json"],
+                cwd=ROOT, env={**env, **overrides}, text=True,
+            )
+            return json.loads(data)["services"]
+
+        default = resolve()
+        for name in ("prometheus", "loki", "tempo"):
+            self.assertFalse(default[name].get("ports"))
+        self.assertFalse(any("insights" in v["target"] for v in default["grafana"]["volumes"]))
+        explicit = resolve("-f", "compose.debug.yaml", "-f", "compose.insights.yaml")
+        selected = resolve(EVALUATION_BACKENDS="debug", EVALUATION_GRAFANA="insights",
+                           EVALUATION_TEMPO_CONFIG="./config/tempo/corporate.yml")
+        for name in ("prometheus", "loki", "tempo"):
+            self.assertEqual(selected[name]["ports"], explicit[name]["ports"])
+        self.assertEqual(selected["grafana"]["volumes"], explicit["grafana"]["volumes"])
+        for services, filename in ((default, "tempo.yml"), (selected, "corporate.yml")):
+            mounts = [v for v in services["tempo"]["volumes"] if v["target"] == "/etc/tempo/tempo.yml"]
+            self.assertEqual(len(mounts), 1)
+            self.assertTrue(mounts[0]["read_only"])
+            self.assertEqual(Path(mounts[0]["source"]).name, filename)
 
     def test_postgres_18_uses_the_version_aware_volume_root(self) -> None:
         evaluation = toolkit.yaml_load(ROOT / "compose.evaluation.yaml")
@@ -1405,17 +1459,19 @@ class RepositoryTests(unittest.TestCase):
             toolkit.reset("core", "wrong-project")
 
     def test_local_env_file_is_allowed_when_untracked(self) -> None:
-        env_path = ROOT / ".env"
-        previous = env_path.read_bytes() if env_path.exists() else None
-        try:
-            env_path.write_text("COMPOSE_PROJECT_NAME=test-only\n", encoding="utf-8")
-            errors = toolkit.static_validate()
-            self.assertFalse(any(".env" in error and "tracked" in error for error in errors), errors)
-        finally:
-            if previous is None:
-                env_path.unlink(missing_ok=True)
-            else:
-                env_path.write_bytes(previous)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / ".env").write_text("COMPOSE_PROJECT_NAME=test-only\n", encoding="utf-8")
+            (root / ".gitignore").write_text(".env\n", encoding="utf-8")
+            (root / ".git").mkdir()
+            with patch.object(toolkit, "ROOT", root), patch.object(subprocess, "run") as git:
+                git.return_value.returncode = 1
+                self.assertIsNone(toolkit._tracked_env_error())
+                git.assert_called_once_with(
+                    ["git", "ls-files", "--error-unmatch", ".env"], cwd=root, capture_output=True, text=True
+                )
+                git.return_value.returncode = 0
+                self.assertIn("tracked", toolkit._tracked_env_error())
 
     def test_duplicate_yaml_keys_are_rejected(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

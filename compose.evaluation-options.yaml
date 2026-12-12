@@ -1,0 +1,14 @@
+# Service fragments for extends only. Select them through compose.evaluation.yaml.
+services:
+  prometheus-private: {}
+  loki-private: {}
+  tempo-private: {}
+  grafana-standard: {}
+  prometheus-debug:
+    extends: {file: compose.debug.yaml, service: prometheus}
+  loki-debug:
+    extends: {file: compose.debug.yaml, service: loki}
+  tempo-debug:
+    extends: {file: compose.debug.yaml, service: tempo}
+  grafana-insights:
+    extends: {file: compose.insights.yaml, service: grafana}

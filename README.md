@@ -92,6 +92,11 @@ Compose 檔案後加入 `compose.debug.yaml`，例如 Evaluation：
 Core 可用 `-f compose.yaml -f compose.debug.yaml`。詳見
 [Operations](docs/OPERATIONS.md)。
 
+Evaluation 可把常用選項保留在本機 `.env`，日後使用一般的 Evaluation 指令即可。
+`EVALUATION_BACKENDS=debug` 選用上述本機查詢埠，`EVALUATION_GRAFANA=insights`
+選用兩張輕量儀表板。兩者預設關閉。`EVALUATION_TEMPO_CONFIG` 可指向現有的
+Tempo 設定檔。移機時請另行保存 `.env` 與外部檔案，重建前先核對保留期。
+
 ## 已驗證的 provider surfaces
 
 - Codex CLI 0.146.1 / app-server 0.147.0-alpha.6.5：versioned fixture、
